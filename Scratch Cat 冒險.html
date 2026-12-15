@@ -1,0 +1,1232 @@
+<!DOCTYPE html>
+<html lang="zh-TW">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+  <title>Scratch 貓咪積木大冒險</title>
+  <!-- Tailwind CSS CDN -->
+  <script src="https://cdn.tailwindcss.com"></script>
+  <!-- FontAwesome for crisp modern icons -->
+  <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.4.0/css/all.min.css">
+  <style>
+    @import url('https://fonts.googleapis.com/css2?family=Fredoka:wght@400;600;700&family=Noto+Sans+TC:wght@400;700;900&display=swap');
+    
+    body {
+      font-family: 'Fredoka', 'Noto Sans TC', sans-serif;
+      user-select: none;
+      -webkit-user-select: none;
+      touch-action: manipulation;
+      overflow: hidden;
+      background-color: #0f172a;
+    }
+
+    /* Glassmorphism Panels */
+    .glass-panel {
+      background: rgba(15, 23, 42, 0.85);
+      backdrop-filter: blur(12px);
+      border: 1px solid rgba(255, 255, 255, 0.15);
+    }
+    
+    .neon-border-yellow { box-shadow: 0 0 15px rgba(255, 191, 0, 0.5); }
+    .neon-border-blue { box-shadow: 0 0 15px rgba(76, 151, 255, 0.5); }
+    .neon-border-orange { box-shadow: 0 0 15px rgba(255, 171, 25, 0.5); }
+    .neon-border-cyan { box-shadow: 0 0 15px rgba(92, 177, 214, 0.5); }
+
+    #game-container {
+      position: relative;
+      width: 100vw;
+      height: 100vh;
+      overflow: hidden;
+    }
+
+    canvas {
+      display: block;
+      width: 100%;
+      height: 100%;
+    }
+
+    @keyframes pulse-glow {
+      0%, 100% { opacity: 0.85; transform: scale(1); }
+      50% { opacity: 1; transform: scale(1.03); }
+    }
+    .animate-pulse-glow {
+      animation: pulse-glow 2s infinite ease-in-out;
+    }
+  </style>
+</head>
+<body class="bg-slate-900 text-white flex flex-col justify-center items-center h-screen w-screen m-0 p-0">
+
+  <div id="game-container">
+    <!-- Main Game Canvas -->
+    <canvas id="gameCanvas"></canvas>
+
+    <!-- Top HUD Overlay -->
+    <div id="hud-overlay" class="absolute top-3 left-3 right-3 flex flex-wrap justify-between items-center pointer-events-none z-10 gap-2">
+      <!-- Player Status: Hearts & Score -->
+      <div class="glass-panel rounded-2xl px-4 py-2 flex items-center space-x-4 pointer-events-auto shadow-lg border border-slate-700">
+        <!-- HP Hearts -->
+        <div id="hp-container" class="flex items-center space-x-1 text-red-500 text-xl">
+          <i class="fa-solid fa-heart animate-bounce"></i>
+          <i class="fa-solid fa-heart animate-bounce"></i>
+          <i class="fa-solid fa-heart animate-bounce"></i>
+        </div>
+        <div class="h-6 w-px bg-slate-700"></div>
+        <!-- Score -->
+        <div class="flex items-center space-x-2 text-yellow-400 font-bold text-lg">
+          <i class="fa-solid fa-star"></i>
+          <span id="score-text" class="tracking-wide">0000</span>
+        </div>
+      </div>
+
+      <!-- Collected Scratch Blocks HUD -->
+      <div class="glass-panel rounded-2xl px-4 py-2 flex items-center space-x-2 pointer-events-auto border border-slate-700">
+        <span class="text-xs text-slate-400 font-bold mr-1 hidden sm:inline">關卡積木:</span>
+        <div id="hud-block-yellow" class="w-8 h-8 rounded-lg bg-yellow-500/20 border-2 border-yellow-500 flex items-center justify-center text-xs opacity-40 transition-all duration-300">
+          <i class="fa-solid fa-flag text-yellow-400"></i>
+        </div>
+        <div id="hud-block-blue" class="w-8 h-8 rounded-lg bg-blue-500/20 border-2 border-blue-500 flex items-center justify-center text-xs opacity-40 transition-all duration-300">
+          <i class="fa-solid fa-person-walking text-blue-400"></i>
+        </div>
+        <div id="hud-block-orange" class="w-8 h-8 rounded-lg bg-orange-500/20 border-2 border-orange-500 flex items-center justify-center text-xs opacity-40 transition-all duration-300">
+          <i class="fa-solid fa-rotate-right text-orange-400"></i>
+        </div>
+        <div id="hud-block-cyan" class="w-8 h-8 rounded-lg bg-cyan-500/20 border-2 border-cyan-500 flex items-center justify-center text-xs opacity-40 transition-all duration-300">
+          <i class="fa-solid fa-hand-pointer text-cyan-400"></i>
+        </div>
+      </div>
+
+      <!-- Timer & Sound Button -->
+      <div class="glass-panel rounded-2xl px-4 py-2 flex items-center space-x-3 pointer-events-auto border border-slate-700">
+        <div class="flex items-center space-x-2 text-cyan-300 font-mono font-bold text-lg">
+          <i class="fa-solid fa-clock"></i>
+          <span id="timer-text">300s</span>
+        </div>
+        <button id="btn-sound" class="text-slate-300 hover:text-white p-1 rounded-lg hover:bg-slate-800 transition">
+          <i class="fa-solid fa-volume-high text-lg"></i>
+        </button>
+      </div>
+    </div>
+
+    <!-- On-screen Notification Banner -->
+    <div id="toast-banner" class="absolute top-20 left-1/2 transform -translate-x-1/2 glass-panel border border-amber-400 text-amber-300 px-5 py-2 rounded-full text-sm font-bold shadow-2xl opacity-0 transition-opacity duration-300 pointer-events-none z-30">
+      <i class="fa-solid fa-circle-exclamation mr-2"></i><span id="toast-text">請先收集齊 4 個積木！</span>
+    </div>
+
+    <!-- Mobile On-Screen Touch Controls -->
+    <div id="mobile-controls" class="absolute bottom-6 left-6 right-6 flex justify-between items-end pointer-events-none z-20 md:hidden">
+      <!-- D-Pad -->
+      <div class="flex space-x-3 pointer-events-auto">
+        <button id="btn-left" class="w-14 h-14 bg-slate-800/80 active:bg-cyan-600 rounded-full border-2 border-cyan-500/50 text-white text-2xl flex items-center justify-center shadow-lg active:scale-95 transition">
+          <i class="fa-solid fa-arrow-left"></i>
+        </button>
+        <button id="btn-right" class="w-14 h-14 bg-slate-800/80 active:bg-cyan-600 rounded-full border-2 border-cyan-500/50 text-white text-2xl flex items-center justify-center shadow-lg active:scale-95 transition">
+          <i class="fa-solid fa-arrow-right"></i>
+        </button>
+      </div>
+      <!-- Action Buttons -->
+      <div class="flex space-x-3 pointer-events-auto">
+        <button id="btn-jump" class="w-16 h-16 bg-amber-500/80 active:bg-amber-600 rounded-full border-2 border-amber-300 text-white text-2xl flex items-center justify-center shadow-lg active:scale-95 transition">
+          <i class="fa-solid fa-arrow-up"></i>
+        </button>
+      </div>
+    </div>
+
+    <!-- Start / Title Screen Overlay -->
+    <div id="start-modal" class="absolute inset-0 bg-slate-950/90 backdrop-blur-md flex items-center justify-center z-50 p-4">
+      <div class="max-w-xl w-full glass-panel p-6 sm:p-8 rounded-3xl border border-cyan-500/30 text-center shadow-2xl relative overflow-hidden">
+        <div class="absolute -top-10 -right-10 w-32 h-32 bg-yellow-500/20 rounded-full blur-2xl"></div>
+        <div class="absolute -bottom-10 -left-10 w-32 h-32 bg-cyan-500/20 rounded-full blur-2xl"></div>
+
+        <div class="inline-block px-4 py-1 rounded-full bg-cyan-500/20 border border-cyan-400 text-cyan-300 text-xs font-bold mb-3 tracking-widest">
+          Scratch 程式設計 2D 冒險遊戲
+        </div>
+        <h1 class="text-3xl sm:text-4xl font-extrabold text-transparent bg-clip-text bg-gradient-to-r from-yellow-300 via-orange-400 to-cyan-400 mb-4 tracking-wider">
+          《Scratch 貓咪積木大冒險》
+        </h1>
+        <p class="text-slate-300 text-sm sm:text-base mb-6 leading-relaxed">
+          幫助 Scratch 貓咪穿梭數位世界，避開偽裝成程式碼的雜訊怪，收集 4 大核心指令積木（<span class="text-yellow-400 font-bold">事件</span>、<span class="text-blue-400 font-bold">動作</span>、<span class="text-orange-400 font-bold">控制</span>、<span class="text-cyan-400 font-bold">偵測</span>），修復斷裂的程式碼舞台！
+        </p>
+
+        <!-- Controls Guide -->
+        <div class="grid grid-cols-2 gap-3 text-left bg-slate-900/60 p-4 rounded-2xl border border-slate-800 text-xs sm:text-sm mb-6">
+          <div class="flex items-center space-x-2">
+            <span class="px-2 py-1 bg-slate-800 rounded border border-slate-700 text-amber-400 font-mono font-bold">A / D</span>
+            <span class="text-slate-300">或 ← / → 左右移動</span>
+          </div>
+          <div class="flex items-center space-x-2">
+            <span class="px-2 py-1 bg-slate-800 rounded border border-slate-700 text-amber-400 font-mono font-bold">W / Space</span>
+            <span class="text-slate-300">跳躍過關</span>
+          </div>
+        </div>
+
+        <button id="btn-start" class="w-full py-4 rounded-2xl bg-gradient-to-r from-yellow-500 to-amber-600 hover:from-yellow-400 hover:to-amber-500 text-slate-950 font-black text-xl shadow-lg hover:shadow-yellow-500/20 transition-all transform hover:-translate-y-0.5 active:translate-y-0 cursor-pointer">
+          <i class="fa-solid fa-play mr-2"></i> 開始冒險任務
+        </button>
+      </div>
+    </div>
+
+    <!-- Educational Block Collected Modal (Pause Game Briefing) -->
+    <div id="block-modal" class="absolute inset-0 bg-slate-950/80 backdrop-blur-sm flex items-center justify-center z-40 hidden p-4">
+      <div class="max-w-md w-full glass-panel p-6 rounded-3xl border text-center shadow-2xl animate-pulse-glow" id="block-modal-box">
+        <div id="block-badge" class="inline-block px-3 py-1 rounded-full text-xs font-bold mb-2">
+          獲得 Scratch 核心積木
+        </div>
+        <div id="block-icon" class="text-5xl mb-3"></div>
+        <h2 id="block-title" class="text-2xl font-extrabold mb-2 text-white"></h2>
+        <div id="block-desc" class="text-slate-200 text-sm bg-slate-900/80 p-4 rounded-2xl border border-slate-800 mb-5 text-left leading-relaxed"></div>
+        <button id="btn-close-block" class="w-full py-3 rounded-xl bg-slate-800 hover:bg-slate-700 text-white font-bold transition cursor-pointer">
+          理解了，繼續冒險！
+        </button>
+      </div>
+    </div>
+
+    <!-- Game Over Modal -->
+    <div id="gameover-modal" class="absolute inset-0 bg-slate-950/90 backdrop-blur-md flex items-center justify-center z-50 hidden p-4">
+      <div class="max-w-md w-full glass-panel p-6 rounded-3xl border border-red-500/40 text-center shadow-2xl">
+        <div class="text-red-500 text-6xl mb-3">
+          <i class="fa-solid fa-heart-crack"></i>
+        </div>
+        <h2 class="text-3xl font-black text-red-400 mb-2">挑戰失敗！</h2>
+        <p id="gameover-reason" class="text-slate-300 text-sm mb-6">貓咪掉了坑洞或時間用盡，未完成 Scratch 程式修復。</p>
+        <button id="btn-restart-gameover" class="w-full py-3.5 rounded-xl bg-red-600 hover:bg-red-500 text-white font-bold text-lg shadow-lg transition cursor-pointer">
+          <i class="fa-solid fa-rotate-right mr-2"></i> 重新挑戰
+        </button>
+      </div>
+    </div>
+
+    <!-- Victory Modal -->
+    <div id="victory-modal" class="absolute inset-0 bg-slate-950/90 backdrop-blur-md flex items-center justify-center z-50 hidden p-4">
+      <div class="max-w-lg w-full glass-panel p-6 sm:p-8 rounded-3xl border border-emerald-500/40 text-center shadow-2xl relative">
+        <div class="text-emerald-400 text-6xl mb-2">
+          <i class="fa-solid fa-trophy animate-bounce"></i>
+        </div>
+        <h2 class="text-3xl sm:text-4xl font-extrabold text-transparent bg-clip-text bg-gradient-to-r from-emerald-400 to-cyan-300 mb-1">
+          任務成功！ Stage Complete!
+        </h2>
+        <p class="text-slate-300 text-sm mb-4">順利收集全套積木，成功組合 Scratch 程式！</p>
+
+        <!-- Assembled Code Preview Box -->
+        <div class="bg-slate-900/90 p-4 rounded-2xl border border-slate-700 text-left mb-5 space-y-2 font-mono text-xs sm:text-sm">
+          <div class="bg-yellow-500 text-slate-950 font-bold p-2 rounded-t-lg flex items-center">
+            <i class="fa-solid fa-flag mr-2"></i> 當綠旗被點擊 (事件)
+          </div>
+          <div class="bg-blue-600 text-white font-bold p-2 ml-4 rounded flex items-center">
+            <i class="fa-solid fa-person-walking mr-2"></i> 移動 10 步 (動作)
+          </div>
+          <div class="bg-orange-500 text-white font-bold p-2 ml-4 rounded flex items-center">
+            <i class="fa-solid fa-rotate-right mr-2"></i> 重複 10 次 (控制)
+          </div>
+          <div class="bg-cyan-600 text-white font-bold p-2 ml-8 rounded-b-lg flex items-center">
+            <i class="fa-solid fa-hand-pointer mr-2"></i> 碰觸到滑鼠指標？ (偵測)
+          </div>
+        </div>
+
+        <!-- Score Details -->
+        <div class="grid grid-cols-2 gap-3 mb-6 bg-slate-900/50 p-3 rounded-xl text-sm">
+          <div>
+            <div class="text-slate-400 text-xs">剩餘時間獎勵</div>
+            <div id="time-bonus-text" class="text-cyan-400 font-bold text-lg">+0</div>
+          </div>
+          <div>
+            <div class="text-slate-400 text-xs">總得分</div>
+            <div id="final-score-text" class="text-yellow-400 font-bold text-lg">1000</div>
+          </div>
+        </div>
+
+        <button id="btn-restart-victory" class="w-full py-4 rounded-2xl bg-gradient-to-r from-emerald-500 to-teal-600 hover:from-emerald-400 hover:to-teal-500 text-slate-950 font-black text-xl shadow-lg transition transform hover:-translate-y-0.5 cursor-pointer">
+          <i class="fa-solid fa-play mr-2"></i> 再玩一次
+        </button>
+      </div>
+    </div>
+  </div>
+
+  <script>
+    class SoundSynth {
+      constructor() {
+        this.ctx = null;
+        this.muted = false;
+      }
+
+      init() {
+        if (!this.ctx) {
+          const AudioContext = window.AudioContext || window.webkitAudioContext;
+          this.ctx = new AudioContext();
+        }
+        if (this.ctx && this.ctx.state === 'suspended') {
+          this.ctx.resume();
+        }
+      }
+
+      playJump() {
+        if (this.muted || !this.ctx) return;
+        const osc = this.ctx.createOscillator();
+        const gain = this.ctx.createGain();
+        osc.connect(gain);
+        gain.connect(this.ctx.destination);
+        osc.type = 'sine';
+        osc.frequency.setValueAtTime(180, this.ctx.currentTime);
+        osc.frequency.exponentialRampToValueAtTime(450, this.ctx.currentTime + 0.15);
+        gain.gain.setValueAtTime(0.3, this.ctx.currentTime);
+        gain.gain.exponentialRampToValueAtTime(0.01, this.ctx.currentTime + 0.15);
+        osc.start();
+        osc.stop(this.ctx.currentTime + 0.15);
+      }
+
+      playPickup() {
+        if (this.muted || !this.ctx) return;
+        const now = this.ctx.currentTime;
+        const osc = this.ctx.createOscillator();
+        const gain = this.ctx.createGain();
+        osc.connect(gain);
+        gain.connect(this.ctx.destination);
+        osc.type = 'triangle';
+        osc.frequency.setValueAtTime(523.25, now);
+        osc.frequency.setValueAtTime(659.25, now + 0.08);
+        osc.frequency.setValueAtTime(783.99, now + 0.16);
+        osc.frequency.setValueAtTime(1046.50, now + 0.24);
+        gain.gain.setValueAtTime(0.25, now);
+        gain.gain.exponentialRampToValueAtTime(0.01, now + 0.35);
+        osc.start(now);
+        osc.stop(now + 0.35);
+      }
+
+      playHurt() {
+        if (this.muted || !this.ctx) return;
+        const now = this.ctx.currentTime;
+        const osc = this.ctx.createOscillator();
+        const gain = this.ctx.createGain();
+        osc.connect(gain);
+        gain.connect(this.ctx.destination);
+        osc.type = 'sawtooth';
+        osc.frequency.setValueAtTime(220, now);
+        osc.frequency.linearRampToValueAtTime(80, now + 0.25);
+        gain.gain.setValueAtTime(0.3, now);
+        gain.gain.exponentialRampToValueAtTime(0.01, now + 0.25);
+        osc.start(now);
+        osc.stop(now + 0.25);
+      }
+
+      playHeal() {
+        if (this.muted || !this.ctx) return;
+        const now = this.ctx.currentTime;
+        const osc = this.ctx.createOscillator();
+        const gain = this.ctx.createGain();
+        osc.connect(gain);
+        gain.connect(this.ctx.destination);
+        osc.type = 'sine';
+        osc.frequency.setValueAtTime(440, now);
+        osc.frequency.exponentialRampToValueAtTime(880, now + 0.2);
+        gain.gain.setValueAtTime(0.2, now);
+        gain.gain.exponentialRampToValueAtTime(0.01, now + 0.25);
+        osc.start(now);
+        osc.stop(now + 0.25);
+      }
+
+      playVictory() {
+        if (this.muted || !this.ctx) return;
+        const notes = [523.25, 659.25, 783.99, 1046.50];
+        notes.forEach((freq, idx) => {
+          const osc = this.ctx.createOscillator();
+          const gain = this.ctx.createGain();
+          osc.connect(gain);
+          gain.connect(this.ctx.destination);
+          osc.type = 'triangle';
+          osc.frequency.value = freq;
+          const startTime = this.ctx.currentTime + idx * 0.12;
+          gain.gain.setValueAtTime(0.3, startTime);
+          gain.gain.exponentialRampToValueAtTime(0.01, startTime + 0.3);
+          osc.start(startTime);
+          osc.stop(startTime + 0.3);
+        });
+      }
+    }
+
+    const audio = new SoundSynth();
+
+    const canvas = document.getElementById('gameCanvas');
+    const ctx = canvas.getContext('2d');
+
+    const WORLD = {
+      width: 3200,
+      height: 720,
+      gravity: 0.55,
+      friction: 0.85
+    };
+
+    const camera = {
+      x: 0,
+      y: 0,
+      width: 0,
+      height: 0
+    };
+
+    const gameState = {
+      status: 'START',
+      score: 0,
+      hp: 3,
+      maxHp: 3,
+      timeLeft: 300,
+      timerInterval: null,
+      collectedBlocks: {
+        yellow: false,
+        blue: false,
+        orange: false,
+        cyan: false
+      },
+      hasPurpleBlock: false,
+      bridgeBuilt: false
+    };
+
+    const player = {
+      x: 80,
+      y: 400,
+      width: 52,
+      height: 52,
+      vx: 0,
+      vy: 0,
+      speed: 6,
+      jumpForce: -13.5,
+      isGrounded: false,
+      facing: 'right',
+      invulnerable: 0,
+      animFrame: 0,
+      animTimer: 0
+    };
+
+    const keys = {
+      left: false,
+      right: false,
+      jump: false
+    };
+
+    const playerImages = {
+      idle: new Image(),
+      walk: new Image(),
+      jump: new Image(),
+      idleLoaded: false,
+      walkLoaded: false,
+      jumpLoaded: false
+    };
+
+    function setupPlayerSprite(imgObj, key, srcUrl) {
+      imgObj.crossOrigin = "anonymous";
+      imgObj.onload = () => { playerImages[key + 'Loaded'] = true; };
+      imgObj.onerror = () => { playerImages[key + 'Loaded'] = false; };
+      imgObj.src = srcUrl;
+    }
+
+    // Configured user-provided direct PNG sprite URLs
+    setupPlayerSprite(playerImages.idle, 'idle', 'https://i.ibb.co/mr0NrLbC/3.png');
+    setupPlayerSprite(playerImages.walk, 'walk', 'https://i.ibb.co/pCB32hH/4.png');
+    setupPlayerSprite(playerImages.jump, 'jump', 'https://i.ibb.co/fzgSfJ65/5.png');
+
+    const BLOCK_INFO = {
+      yellow: {
+        title: "黃色積木：事件類 (Events)",
+        badgeBg: "bg-yellow-500",
+        badgeText: "text-slate-950",
+        icon: '<i class="fa-solid fa-flag text-yellow-400"></i>',
+        borderColor: "border-yellow-500",
+        desc: "<b>核心功能：</b> 程式執行的起點（如『當綠旗被點擊』）。<br><b>教學意義：</b> 所有的 Scratch 程式都需要觸發條件才能開頭執行，是開啟冒險世界大門的關鍵鑰匙！"
+      },
+      blue: {
+        title: "藍色積木：動作類 (Motion)",
+        badgeBg: "bg-blue-600",
+        badgeText: "text-white",
+        icon: '<i class="fa-solid fa-person-walking text-blue-400"></i>',
+        borderColor: "border-blue-500",
+        desc: "<b>核心功能：</b> 控制角色在螢幕上的位置、移動與旋轉（如『移動 10 步』）。<br><b>教學意義：</b> 讓 Scratch 貓咪能在畫面上奔跑、跳躍的核心指令！"
+      },
+      orange: {
+        title: "橘色積木：控制類 (Control)",
+        badgeBg: "bg-orange-500",
+        badgeText: "text-white",
+        icon: '<i class="fa-solid fa-rotate-right text-orange-400"></i>',
+        borderColor: "border-orange-500",
+        desc: "<b>核心功能：</b> 流程控制、重複執行與條件判斷（如『重複 10 次』）。<br><b>教學意義：</b> 取得此積木即可搭起『重複結構橋樑』，順利越過無限迴圈漩渦陷阱！"
+      },
+      cyan: {
+        title: "淺藍積木：偵測類 (Sensing)",
+        badgeBg: "bg-cyan-600",
+        badgeText: "text-white",
+        icon: '<i class="fa-solid fa-hand-pointer text-cyan-400"></i>',
+        borderColor: "border-cyan-500",
+        desc: "<b>核心功能：</b> 感知環境變化與互動狀態（如『碰觸到滑鼠指標？』）。<br><b>教學意義：</b> 判斷貓咪是否觸碰到關卡牆或終點標誌，是完成程式互動判斷的最後關鍵！"
+      }
+    };
+
+    let platforms = [];
+    let collectibleItems = [];
+    let hazards = [];
+    let particles = [];
+
+    function initLevel() {
+      platforms = [
+        { x: 0, y: 560, w: 650, h: 160, type: 'ground' },
+        { x: 300, y: 440, w: 140, h: 24, type: 'tech' },
+        { x: 650, y: 0, w: 30, h: 560, type: 'gate1', id: 'gate1' },
+        { x: 680, y: 560, w: 320, h: 160, type: 'ground' },
+        { x: 780, y: 430, w: 120, h: 24, type: 'tech' },
+        { x: 960, y: 350, w: 130, h: 24, type: 'tech' },
+        { x: 1080, y: 560, w: 300, h: 160, type: 'ground' },
+        { x: 1380, y: 560, w: 150, h: 160, type: 'ground' },
+        { x: 1480, y: 420, w: 100, h: 24, type: 'floating' },
+        { x: 1620, y: 320, w: 110, h: 24, type: 'floating' },
+        { x: 1530, y: 560, w: 320, h: 24, type: 'bridge', active: false },
+        { x: 1850, y: 560, w: 250, h: 160, type: 'ground' },
+        { x: 2100, y: 560, w: 220, h: 160, type: 'ground' },
+        { x: 2200, y: 430, w: 120, h: 24, type: 'tech' },
+        { x: 2380, y: 360, w: 130, h: 24, type: 'tech' },
+        { x: 2550, y: 560, w: 250, h: 160, type: 'ground' },
+        { x: 2800, y: 560, w: 400, h: 160, type: 'ground' },
+        { x: 2920, y: 450, w: 200, h: 20, type: 'stage_platform' }
+      ];
+
+      collectibleItems = [
+        { id: 'yellow', type: 'block', x: 350, y: 390, color: '#eab308', name: '當綠旗被點擊', collected: false },
+        { id: 'blue', type: 'block', x: 1010, y: 300, color: '#3b82f6', name: '移動 10 步', collected: false },
+        { id: 'purple', type: 'bonus_block', x: 810, y: 380, color: '#a855f7', name: '說出 Hello!', collected: false },
+        { id: 'orange', type: 'block', x: 1660, y: 270, color: '#f97316', name: '重複 10 次', collected: false },
+        { id: 'cyan', type: 'block', x: 2430, y: 310, color: '#06b6d4', name: '碰觸到滑鼠指標？', collected: false },
+        { id: 'fish1', type: 'hp', x: 1120, y: 510, collected: false },
+        { id: 'fish2', type: 'hp', x: 2240, y: 380, collected: false },
+        { id: 'coin1', type: 'coin', x: 200, y: 510, collected: false },
+        { id: 'coin2', type: 'coin', x: 740, y: 510, collected: false },
+        { id: 'coin3', type: 'coin', x: 1200, y: 510, collected: false },
+        { id: 'coin4', type: 'coin', x: 1920, y: 510, collected: false },
+        { id: 'coin5', type: 'coin', x: 2600, y: 510, collected: false }
+      ];
+
+      hazards = [
+        { type: 'monster', x: 750, y: 520, w: 40, h: 40, vx: 2, minX: 700, maxX: 950 },
+        { type: 'monster', x: 1150, y: 520, w: 40, h: 40, vx: -2.5, minX: 1100, maxX: 1320 },
+        { type: 'monster', x: 1900, y: 520, w: 40, h: 40, vx: 3, minX: 1860, maxX: 2050 },
+        { type: 'vortex', x: 1530, y: 580, w: 320, h: 60 },
+        { type: 'saw', x: 2300, y: 500, radius: 24, angle: 0 },
+        { type: 'saw', x: 2620, y: 500, radius: 24, angle: 0 }
+      ];
+    }
+
+    function drawPlayer(p) {
+      ctx.save();
+      ctx.translate(p.x + p.width / 2, p.y + p.height / 2);
+      if (p.facing === 'left') ctx.scale(-1, 1);
+
+      if (p.invulnerable > 0 && Math.floor(Date.now() / 80) % 2 === 0) {
+        ctx.globalAlpha = 0.5;
+      }
+
+      let activeImg = null;
+      let isLoaded = false;
+
+      if (!p.isGrounded) {
+        activeImg = playerImages.jump;
+        isLoaded = playerImages.jumpLoaded;
+      } else if (Math.abs(p.vx) > 0.5) {
+        activeImg = playerImages.walk;
+        isLoaded = playerImages.walkLoaded;
+      } else {
+        activeImg = playerImages.idle;
+        isLoaded = playerImages.idleLoaded;
+      }
+
+      if (isLoaded && activeImg) {
+        const bobY = (p.isGrounded && Math.abs(p.vx) > 0.5) ? Math.sin(p.animFrame * 2) * 3 : 0;
+        ctx.drawImage(activeImg, -p.width / 2, -p.height / 2 + bobY, p.width, p.height);
+      } else {
+        // Fallback Vector Scratch Cat
+        const tailWiggle = Math.sin(Date.now() / 120) * 0.25;
+        ctx.save();
+        ctx.rotate(tailWiggle);
+        ctx.beginPath();
+        ctx.moveTo(-16, 8);
+        ctx.quadraticCurveTo(-32, -5, -28, -20);
+        ctx.lineWidth = 6;
+        ctx.strokeStyle = '#f59e0b';
+        ctx.lineCap = 'round';
+        ctx.stroke();
+        ctx.restore();
+
+        // Body
+        ctx.fillStyle = '#f59e0b';
+        ctx.beginPath();
+        ctx.ellipse(0, 6, 18, 16, 0, 0, Math.PI * 2);
+        ctx.fill();
+
+        // White Chest
+        ctx.fillStyle = '#ffffff';
+        ctx.beginPath();
+        ctx.ellipse(4, 8, 10, 10, 0, 0, Math.PI * 2);
+        ctx.fill();
+
+        // Head
+        ctx.fillStyle = '#f59e0b';
+        ctx.beginPath();
+        ctx.arc(0, -10, 18, 0, Math.PI * 2);
+        ctx.fill();
+
+        // Outer Ears
+        ctx.beginPath();
+        ctx.moveTo(-14, -20); ctx.lineTo(-6, -32); ctx.lineTo(-2, -22); ctx.closePath(); ctx.fill();
+        ctx.beginPath();
+        ctx.moveTo(14, -20); ctx.lineTo(6, -32); ctx.lineTo(2, -22); ctx.closePath(); ctx.fill();
+
+        // Inner Ears
+        ctx.fillStyle = '#f43f5e';
+        ctx.beginPath();
+        ctx.moveTo(-12, -21); ctx.lineTo(-7, -28); ctx.lineTo(-4, -22); ctx.fill();
+        ctx.beginPath();
+        ctx.moveTo(12, -21); ctx.lineTo(7, -28); ctx.lineTo(4, -22); ctx.fill();
+
+        // Eyes
+        ctx.fillStyle = '#ffffff';
+        ctx.beginPath();
+        ctx.ellipse(-6, -12, 6, 8, 0, 0, Math.PI * 2);
+        ctx.ellipse(8, -12, 6, 8, 0, 0, Math.PI * 2);
+        ctx.fill();
+
+        // Pupils
+        ctx.fillStyle = '#0f172a';
+        ctx.beginPath();
+        ctx.arc(-5, -12, 3, 0, Math.PI * 2);
+        ctx.arc(9, -12, 3, 0, Math.PI * 2);
+        ctx.fill();
+
+        // Nose & Whiskers
+        ctx.fillStyle = '#1e293b';
+        ctx.beginPath();
+        ctx.arc(1, -6, 2.5, 0, Math.PI * 2);
+        ctx.fill();
+
+        ctx.strokeStyle = '#1e293b';
+        ctx.lineWidth = 1.5;
+        ctx.beginPath();
+        ctx.moveTo(-10, -5); ctx.lineTo(-20, -7);
+        ctx.moveTo(-10, -3); ctx.lineTo(-20, -2);
+        ctx.moveTo(12, -5); ctx.lineTo(22, -7);
+        ctx.moveTo(12, -3); ctx.lineTo(22, -2);
+        ctx.stroke();
+
+        // Feet
+        const walkOffset = p.vx !== 0 ? Math.sin(p.animFrame * 3) * 8 : 0;
+        ctx.strokeStyle = '#f59e0b';
+        ctx.lineWidth = 5;
+        ctx.lineCap = 'round';
+        ctx.beginPath();
+        ctx.moveTo(-8, 18); ctx.lineTo(-8 + walkOffset, 24);
+        ctx.moveTo(8, 18); ctx.lineTo(8 - walkOffset, 24);
+        ctx.stroke();
+      }
+
+      ctx.restore();
+    }
+
+    function drawMap() {
+      ctx.strokeStyle = 'rgba(51, 65, 85, 0.3)';
+      ctx.lineWidth = 1;
+      const gridSize = 40;
+      const startX = Math.floor(camera.x / gridSize) * gridSize;
+      const endX = startX + camera.width + gridSize;
+
+      for (let x = startX; x < endX; x += gridSize) {
+        ctx.beginPath();
+        ctx.moveTo(x, 0);
+        ctx.lineTo(x, WORLD.height);
+        ctx.stroke();
+      }
+
+      platforms.forEach(plat => {
+        if (plat.type === 'gate1') {
+          if (!gameState.collectedBlocks.yellow) {
+            ctx.fillStyle = '#eab308';
+            ctx.shadowColor = '#eab308';
+            ctx.shadowBlur = 15;
+            ctx.fillRect(plat.x, plat.y, plat.w, plat.h);
+            ctx.shadowBlur = 0;
+
+            ctx.fillStyle = '#0f172a';
+            ctx.font = 'bold 12px sans-serif';
+            ctx.save();
+            ctx.translate(plat.x - 10, 300);
+            ctx.rotate(-Math.PI / 2);
+            ctx.fillText('鎖定！需黃色積木', 0, 0);
+            ctx.restore();
+          }
+          return;
+        }
+
+        if (plat.type === 'bridge') {
+          if (gameState.bridgeBuilt) {
+            ctx.fillStyle = '#f97316';
+            ctx.shadowColor = '#f97316';
+            ctx.shadowBlur = 10;
+            ctx.fillRect(plat.x, plat.y, plat.w, plat.h);
+            ctx.shadowBlur = 0;
+
+            ctx.strokeStyle = '#ffffff';
+            ctx.lineWidth = 2;
+            for (let bx = plat.x + 10; bx < plat.x + plat.w; bx += 30) {
+              ctx.beginPath();
+              ctx.moveTo(bx, plat.y);
+              ctx.lineTo(bx + 10, plat.y + plat.h);
+              ctx.stroke();
+            }
+          }
+          return;
+        }
+
+        const gradient = ctx.createLinearGradient(plat.x, plat.y, plat.x, plat.y + plat.h);
+        if (plat.type === 'ground') {
+          gradient.addColorStop(0, '#1e293b');
+          gradient.addColorStop(1, '#0f172a');
+        } else if (plat.type === 'tech' || plat.type === 'floating') {
+          gradient.addColorStop(0, '#0284c7');
+          gradient.addColorStop(1, '#0369a1');
+        } else if (plat.type === 'stage_platform') {
+          gradient.addColorStop(0, '#10b981');
+          gradient.addColorStop(1, '#047857');
+        }
+
+        ctx.fillStyle = gradient;
+        ctx.fillRect(plat.x, plat.y, plat.w, plat.h);
+
+        ctx.fillStyle = plat.type === 'stage_platform' ? '#34d399' : '#38bdf8';
+        ctx.fillRect(plat.x, plat.y, plat.w, 4);
+      });
+
+      collectibleItems.forEach(item => {
+        if (item.collected) return;
+
+        const bobble = Math.sin(Date.now() / 250 + item.x) * 5;
+
+        if (item.type === 'block' || item.type === 'bonus_block') {
+          ctx.save();
+          ctx.translate(item.x, item.y + bobble);
+
+          ctx.shadowColor = item.color;
+          ctx.shadowBlur = 12;
+
+          ctx.fillStyle = item.color;
+          ctx.beginPath();
+          ctx.roundRect(-50, -18, 100, 36, 8);
+          ctx.fill();
+
+          ctx.beginPath();
+          ctx.arc(-25, -18, 8, Math.PI, 0);
+          ctx.fill();
+
+          ctx.shadowBlur = 0;
+
+          ctx.fillStyle = '#ffffff';
+          ctx.font = 'bold 11px sans-serif';
+          ctx.textAlign = 'center';
+          ctx.fillText(item.name, 0, 4);
+
+          ctx.restore();
+        } else if (item.type === 'hp') {
+          ctx.save();
+          ctx.translate(item.x, item.y + bobble);
+          ctx.fillStyle = '#f43f5e';
+          ctx.beginPath();
+          ctx.ellipse(0, 0, 12, 8, Math.PI / 6, 0, Math.PI * 2);
+          ctx.fill();
+          ctx.beginPath();
+          ctx.moveTo(-10, 0); ctx.lineTo(-18, -6); ctx.lineTo(-18, 6); ctx.closePath();
+          ctx.fill();
+          ctx.restore();
+        } else if (item.type === 'coin') {
+          ctx.save();
+          ctx.translate(item.x, item.y + bobble);
+          ctx.fillStyle = '#eab308';
+          ctx.beginPath();
+          ctx.arc(0, 0, 12, 0, Math.PI * 2);
+          ctx.fill();
+          ctx.fillStyle = '#22c55e';
+          ctx.beginPath();
+          ctx.moveTo(-4, -6); ctx.lineTo(6, -2); ctx.lineTo(-4, 2); ctx.closePath();
+          ctx.fill();
+          ctx.restore();
+        }
+      });
+
+      hazards.forEach(haz => {
+        if (haz.type === 'monster') {
+          ctx.save();
+          ctx.translate(haz.x + haz.w / 2, haz.y + haz.h / 2);
+          ctx.fillStyle = '#a855f7';
+          ctx.shadowColor = '#a855f7';
+          ctx.shadowBlur = 10;
+          ctx.fillRect(-haz.w / 2, -haz.h / 2, haz.w, haz.h);
+
+          ctx.fillStyle = '#ffffff';
+          ctx.fillRect(-12, -8, 8, 8);
+          ctx.fillRect(4, -8, 8, 8);
+          ctx.fillStyle = '#ef4444';
+          ctx.fillRect(-10, -6, 4, 4);
+          ctx.fillRect(6, -6, 4, 4);
+
+          ctx.shadowBlur = 0;
+          ctx.restore();
+        } else if (haz.type === 'vortex') {
+          ctx.save();
+          ctx.translate(haz.x + haz.w / 2, haz.y + 20);
+          const time = Date.now() / 200;
+          ctx.strokeStyle = 'rgba(249, 115, 22, 0.6)';
+          ctx.lineWidth = 3;
+          for (let r = 10; r < 60; r += 15) {
+            ctx.beginPath();
+            ctx.arc(0, 0, r, time, time + Math.PI * 1.5);
+            ctx.stroke();
+          }
+          ctx.restore();
+        } else if (haz.type === 'saw') {
+          ctx.save();
+          ctx.translate(haz.x, haz.y);
+          haz.angle += 0.08;
+          ctx.rotate(haz.angle);
+          ctx.fillStyle = '#94a3b8';
+          ctx.beginPath();
+          const teeth = 8;
+          for (let i = 0; i < teeth; i++) {
+            const a = (i / teeth) * Math.PI * 2;
+            ctx.lineTo(Math.cos(a) * haz.radius, Math.sin(a) * haz.radius);
+            const a2 = ((i + 0.5) / teeth) * Math.PI * 2;
+            ctx.lineTo(Math.cos(a2) * (haz.radius - 8), Math.sin(a2) * (haz.radius - 8));
+          }
+          ctx.closePath();
+          ctx.fill();
+          ctx.fillStyle = '#475569';
+          ctx.beginPath();
+          ctx.arc(0, 0, 6, 0, Math.PI * 2);
+          ctx.fill();
+          ctx.restore();
+        }
+      });
+
+      // Finish Wall (X = 2950)
+      ctx.save();
+      ctx.translate(2950, 270);
+      ctx.fillStyle = '#1e293b';
+      ctx.strokeStyle = '#22c55e';
+      ctx.lineWidth = 3;
+      ctx.fillRect(0, 0, 180, 180);
+      ctx.strokeRect(0, 0, 180, 180);
+
+      ctx.fillStyle = '#ffffff';
+      ctx.font = 'bold 14px sans-serif';
+      ctx.textAlign = 'center';
+      ctx.fillText('Scratch 程式拼合牆', 90, 25);
+
+      const slotColors = ['#eab308', '#3b82f6', '#f97316', '#06b6d4'];
+      const slotStates = [gameState.collectedBlocks.yellow, gameState.collectedBlocks.blue, gameState.collectedBlocks.orange, gameState.collectedBlocks.cyan];
+      const slotNames = ['事件', '動作', '控制', '偵測'];
+
+      for (let i = 0; i < 4; i++) {
+        ctx.fillStyle = slotStates[i] ? slotColors[i] : '#334155';
+        ctx.fillRect(20, 40 + i * 32, 140, 26);
+        ctx.fillStyle = slotStates[i] ? '#0f172a' : '#94a3b8';
+        ctx.font = 'bold 11px sans-serif';
+        ctx.fillText(slotStates[i] ? slotNames[i] + ' (已就緒)' : slotNames[i] + ' (未收集)', 90, 57 + i * 32);
+      }
+
+      // Flagpole
+      ctx.fillStyle = '#64748b';
+      ctx.fillRect(195, -20, 8, 200);
+
+      ctx.fillStyle = '#22c55e';
+      ctx.beginPath();
+      ctx.moveTo(203, -20); ctx.lineTo(250, 0); ctx.lineTo(203, 20); ctx.closePath();
+      ctx.fill();
+
+      ctx.restore();
+
+      // Particles
+      particles.forEach((part, idx) => {
+        part.x += part.vx;
+        part.y += part.vy;
+        part.life -= 0.02;
+        if (part.life <= 0) {
+          particles.splice(idx, 1);
+          return;
+        }
+        ctx.fillStyle = part.color;
+        ctx.globalAlpha = part.life;
+        ctx.beginPath();
+        ctx.arc(part.x, part.y, part.size, 0, Math.PI * 2);
+        ctx.fill();
+        ctx.globalAlpha = 1.0;
+      });
+    }
+
+    function spawnParticles(x, y, color, count = 15) {
+      for (let i = 0; i < count; i++) {
+        particles.push({
+          x: x,
+          y: y,
+          vx: (Math.random() - 0.5) * 6,
+          vy: (Math.random() - 0.5) * 6,
+          size: Math.random() * 4 + 2,
+          color: color,
+          life: 1.0
+        });
+      }
+    }
+
+    function updatePhysics() {
+      if (gameState.status !== 'PLAYING') return;
+
+      if (keys.left) {
+        player.vx = -player.speed;
+        player.facing = 'left';
+      } else if (keys.right) {
+        player.vx = player.speed;
+        player.facing = 'right';
+      } else {
+        player.vx *= WORLD.friction;
+      }
+
+      if (keys.jump && player.isGrounded) {
+        player.vy = player.jumpForce;
+        player.isGrounded = false;
+        audio.playJump();
+        spawnParticles(player.x + player.width / 2, player.y + player.height, '#ffffff', 8);
+      }
+
+      player.vy += WORLD.gravity;
+      player.x += player.vx;
+      player.y += player.vy;
+
+      if (player.invulnerable > 0) player.invulnerable--;
+
+      if (Math.abs(player.vx) > 0.5) {
+        player.animTimer++;
+        if (player.animTimer % 5 === 0) player.animFrame += 0.5;
+      } else {
+        player.animFrame = 0;
+      }
+
+      player.isGrounded = false;
+
+      platforms.forEach(plat => {
+        if (plat.type === 'gate1' && gameState.collectedBlocks.yellow) return;
+        if (plat.type === 'bridge' && !gameState.bridgeBuilt) return;
+
+        if (player.x < plat.x + plat.w &&
+            player.x + player.width > plat.x &&
+            player.y < plat.y + plat.h &&
+            player.y + player.height > plat.y) {
+
+          if (player.vy > 0 && player.y + player.height - player.vy <= plat.y + 12) {
+            player.y = plat.y - player.height;
+            player.vy = 0;
+            player.isGrounded = true;
+          } else if (plat.type === 'gate1') {
+            if (player.vx > 0) player.x = plat.x - player.width;
+          }
+        }
+      });
+
+      if (player.y > WORLD.height) {
+        takeDamage(3, "掉入程式碼斷層坑洞！");
+      }
+
+      hazards.forEach(haz => {
+        if (haz.type === 'monster') {
+          haz.x += haz.vx;
+          if (haz.x < haz.minX || haz.x > haz.maxX) haz.vx *= -1;
+
+          if (checkOverlap(player, haz) && player.invulnerable === 0) {
+            takeDamage(1, "撞擊到偽裝雜訊怪！");
+          }
+        } else if (haz.type === 'saw') {
+          const dx = (player.x + player.width / 2) - haz.x;
+          const dy = (player.y + player.height / 2) - haz.y;
+          const dist = Math.sqrt(dx * dx + dy * dy);
+          if (dist < haz.radius + player.width / 3 && player.invulnerable === 0) {
+            takeDamage(1, "碰觸到邏輯錯誤齒輪！");
+          }
+        } else if (haz.type === 'vortex') {
+          if (checkOverlap(player, haz) && !gameState.bridgeBuilt) {
+            player.vx = -8;
+            takeDamage(1, "陷入無限迴圈漩渦，已被彈回！");
+          }
+        }
+      });
+
+      collectibleItems.forEach(item => {
+        if (item.collected) return;
+
+        if (checkOverlap(player, { x: item.x - 20, y: item.y - 20, w: 40, h: 40 })) {
+          item.collected = true;
+
+          if (item.type === 'block') {
+            gameState.collectedBlocks[item.id] = true;
+            gameState.score += 200;
+            audio.playPickup();
+            spawnParticles(item.x, item.y, item.color, 25);
+            updateHUDBlocks();
+
+            if (item.id === 'orange') {
+              gameState.bridgeBuilt = true;
+            }
+
+            showBlockModal(item.id);
+          } else if (item.type === 'bonus_block') {
+            gameState.hasPurpleBlock = true;
+            gameState.score += 150;
+            audio.playPickup();
+            spawnParticles(item.x, item.y, item.color, 20);
+          } else if (item.type === 'hp') {
+            if (gameState.hp < gameState.maxHp) {
+              gameState.hp++;
+              updateHPDisplay();
+            }
+            audio.playHeal();
+            spawnParticles(item.x, item.y, '#f43f5e', 15);
+          } else if (item.type === 'coin') {
+            gameState.score += 100;
+            audio.playPickup();
+            spawnParticles(item.x, item.y, '#eab308', 12);
+          }
+
+          document.getElementById('score-text').innerText = String(gameState.score).padStart(4, '0');
+        }
+      });
+
+      if (player.x > 2930 && player.y > 350) {
+        checkVictoryCondition();
+      }
+
+      const targetCamX = player.x - camera.width / 3;
+      camera.x += (targetCamX - camera.x) * 0.1;
+      camera.x = Math.max(0, Math.min(WORLD.width - camera.width, camera.x));
+    }
+
+    function checkOverlap(r1, r2) {
+      const w2 = r2.w || r2.width || 30;
+      const h2 = r2.h || r2.height || 30;
+      return !(r1.x + r1.width < r2.x ||
+               r1.x > r2.x + w2 ||
+               r1.y + r1.height < r2.y ||
+               r1.y > r2.y + h2);
+    }
+
+    function showToast(msg) {
+      const toast = document.getElementById('toast-banner');
+      document.getElementById('toast-text').innerText = msg;
+      toast.classList.remove('opacity-0');
+      toast.classList.add('opacity-100');
+      setTimeout(() => {
+        toast.classList.remove('opacity-100');
+        toast.classList.add('opacity-0');
+      }, 2500);
+    }
+
+    function takeDamage(amount, reason) {
+      gameState.hp -= amount;
+      updateHPDisplay();
+      audio.playHurt();
+      player.invulnerable = 60;
+      player.vy = -8;
+
+      if (gameState.hp <= 0) {
+        triggerGameOver(reason);
+      }
+    }
+
+    function updateHPDisplay() {
+      const container = document.getElementById('hp-container');
+      container.innerHTML = '';
+      for (let i = 0; i < gameState.maxHp; i++) {
+        if (i < gameState.hp) {
+          container.innerHTML += '<i class="fa-solid fa-heart animate-bounce"></i>';
+        } else {
+          container.innerHTML += '<i class="fa-regular fa-heart text-slate-600"></i>';
+        }
+      }
+    }
+
+    function updateHUDBlocks() {
+      const map = {
+        yellow: 'hud-block-yellow',
+        blue: 'hud-block-blue',
+        orange: 'hud-block-orange',
+        cyan: 'hud-block-cyan'
+      };
+
+      for (let key in gameState.collectedBlocks) {
+        const el = document.getElementById(map[key]);
+        if (gameState.collectedBlocks[key]) {
+          el.classList.remove('opacity-40');
+          el.classList.add('opacity-100', 'scale-110');
+        } else {
+          el.classList.add('opacity-40');
+          el.classList.remove('opacity-100', 'scale-110');
+        }
+      }
+    }
+
+    function showBlockModal(blockId) {
+      gameState.status = 'PAUSED';
+      const info = BLOCK_INFO[blockId];
+      const modalBox = document.getElementById('block-modal-box');
+      const badge = document.getElementById('block-badge');
+
+      badge.className = `inline-block px-3 py-1 rounded-full text-xs font-bold mb-2 ${info.badgeBg} ${info.badgeText}`;
+      modalBox.className = `max-w-md w-full glass-panel p-6 rounded-3xl border ${info.borderColor} text-center shadow-2xl animate-pulse-glow`;
+
+      document.getElementById('block-icon').innerHTML = info.icon;
+      document.getElementById('block-title').innerText = info.title;
+      document.getElementById('block-desc').innerHTML = info.desc;
+
+      document.getElementById('block-modal').classList.remove('hidden');
+    }
+
+    document.getElementById('btn-close-block').addEventListener('click', () => {
+      document.getElementById('block-modal').classList.add('hidden');
+      gameState.status = 'PLAYING';
+    });
+
+    function triggerGameOver(reason) {
+      gameState.status = 'GAMEOVER';
+      clearInterval(gameState.timerInterval);
+      document.getElementById('gameover-reason').innerText = reason;
+      document.getElementById('gameover-modal').classList.remove('hidden');
+    }
+
+    function checkVictoryCondition() {
+      const allCollected = gameState.collectedBlocks.yellow &&
+                           gameState.collectedBlocks.blue &&
+                           gameState.collectedBlocks.orange &&
+                           gameState.collectedBlocks.cyan;
+
+      if (!allCollected) {
+        showToast("請先收集齊 4 個核心積木以修復程式牆！");
+        player.x = 2900;
+        return;
+      }
+
+      gameState.status = 'VICTORY';
+      clearInterval(gameState.timerInterval);
+      audio.playVictory();
+
+      const timeBonus = gameState.timeLeft * 10;
+      const finalScore = 1000 + gameState.score + timeBonus;
+
+      document.getElementById('time-bonus-text').innerText = `+${timeBonus}`;
+      document.getElementById('final-score-text').innerText = finalScore;
+
+      document.getElementById('victory-modal').classList.remove('hidden');
+    }
+
+    function startTimer() {
+      if (gameState.timerInterval) clearInterval(gameState.timerInterval);
+      gameState.timerInterval = setInterval(() => {
+        if (gameState.status !== 'PLAYING') return;
+        gameState.timeLeft--;
+        document.getElementById('timer-text').innerText = `${gameState.timeLeft}s`;
+
+        if (gameState.timeLeft <= 0) {
+          triggerGameOver("時間倒數結束，未能在規定時間內修復 Scratch 程式！");
+        }
+      }, 1000);
+    }
+
+    function restartGame() {
+      gameState.status = 'PLAYING';
+      gameState.score = 0;
+      gameState.hp = 3;
+      gameState.timeLeft = 300;
+      gameState.collectedBlocks = { yellow: false, blue: false, orange: false, cyan: false };
+      gameState.bridgeBuilt = false;
+
+      player.x = 80;
+      player.y = 400;
+      player.vx = 0;
+      player.vy = 0;
+
+      initLevel();
+      updateHPDisplay();
+      updateHUDBlocks();
+      startTimer();
+
+      document.getElementById('score-text').innerText = '0000';
+      document.getElementById('gameover-modal').classList.add('hidden');
+      document.getElementById('victory-modal').classList.add('hidden');
+      document.getElementById('start-modal').classList.add('hidden');
+    }
+
+    function handleResize() {
+      canvas.width = window.innerWidth;
+      canvas.height = window.innerHeight;
+      camera.width = canvas.width;
+      camera.height = canvas.height;
+    }
+    window.addEventListener('resize', handleResize);
+    handleResize();
+
+    window.addEventListener('keydown', (e) => {
+      audio.init();
+      if (e.key === 'ArrowLeft' || e.key === 'a' || e.key === 'A') keys.left = true;
+      if (e.key === 'ArrowRight' || e.key === 'd' || e.key === 'D') keys.right = true;
+      if (e.key === 'ArrowUp' || e.key === 'w' || e.key === 'W' || e.key === ' ') keys.jump = true;
+    });
+
+    window.addEventListener('keyup', (e) => {
+      if (e.key === 'ArrowLeft' || e.key === 'a' || e.key === 'A') keys.left = false;
+      if (e.key === 'ArrowRight' || e.key === 'd' || e.key === 'D') keys.right = false;
+      if (e.key === 'ArrowUp' || e.key === 'w' || e.key === 'W' || e.key === ' ') keys.jump = false;
+    });
+
+    const bindTouch = (id, keyName) => {
+      const btn = document.getElementById(id);
+      if (!btn) return;
+      btn.addEventListener('touchstart', (e) => { e.preventDefault(); audio.init(); keys[keyName] = true; });
+      btn.addEventListener('touchend', (e) => { e.preventDefault(); keys[keyName] = false; });
+      btn.addEventListener('mousedown', () => { audio.init(); keys[keyName] = true; });
+      btn.addEventListener('mouseup', () => { keys[keyName] = false; });
+    };
+
+    bindTouch('btn-left', 'left');
+    bindTouch('btn-right', 'right');
+    bindTouch('btn-jump', 'jump');
+
+    document.getElementById('btn-start').addEventListener('click', () => {
+      audio.init();
+      restartGame();
+    });
+    document.getElementById('btn-restart-gameover').addEventListener('click', restartGame);
+    document.getElementById('btn-restart-victory').addEventListener('click', restartGame);
+
+    document.getElementById('btn-sound').addEventListener('click', () => {
+      audio.muted = !audio.muted;
+      document.getElementById('btn-sound').innerHTML = audio.muted ?
+        '<i class="fa-solid fa-volume-xmark text-red-400"></i>' :
+        '<i class="fa-solid fa-volume-high text-lg"></i>';
+    });
+
+    function gameLoop() {
+      ctx.clearRect(0, 0, canvas.width, canvas.height);
+
+      if (gameState.status === 'PLAYING') {
+        updatePhysics();
+      }
+
+      ctx.save();
+      ctx.translate(-camera.x, 0);
+
+      drawMap();
+      drawPlayer(player);
+
+      ctx.restore();
+
+      requestAnimationFrame(gameLoop);
+    }
+
+    window.onload = function() {
+      initLevel();
+      requestAnimationFrame(gameLoop);
+    };
+  </script>
+</body>
+</html>
