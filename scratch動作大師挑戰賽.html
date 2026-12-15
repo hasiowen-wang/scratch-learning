@@ -1,0 +1,1197 @@
+<!DOCTYPE html>
+<html lang="zh-TW">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Scratch 動作大師挑戰賽</title>
+  <!-- Tailwind CSS -->
+  <script src="https://cdn.tailwindcss.com"></script>
+  <!-- Tone.js for web audio sound effects -->
+  <script src="https://cdnjs.cloudflare.com/ajax/libs/tone/14.8.49/Tone.min.js"></script>
+  <!-- Google Fonts: Fredoka & Noto Sans TC for clean, friendly game aesthetic -->
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=Fredoka:wght@400;600;700&family=Noto+Sans+TC:wght@400;500;700;900&display=swap" rel="stylesheet">
+  <style>
+    body {
+      font-family: 'Noto Sans TC', sans-serif;
+      user-select: none;
+      -webkit-tap-highlight-color: transparent;
+      background: radial-gradient(circle at 50% 20%, #1e1b4b, #0f172a, #030712);
+    }
+    .font-game {
+      font-family: 'Fredoka', 'Noto Sans TC', sans-serif;
+    }
+    .scratch-orange { background-color: #ffab19; }
+    .scratch-orange-border { border-color: #e69100; }
+    .scratch-blue { background-color: #4c97ff; }
+    .scratch-blue-border { border-color: #3373cc; }
+    .scratch-purple { background-color: #9966ff; }
+    .scratch-green { background-color: #59c059; }
+    
+    /* 3D button press feel */
+    .btn-3d {
+      transition: all 0.1s ease;
+      box-shadow: 0 6px 0 rgba(0, 0, 0, 0.28);
+    }
+    .btn-3d:active {
+      transform: translateY(4px);
+      box-shadow: 0 2px 0 rgba(0, 0, 0, 0.28);
+    }
+    
+    /* Custom scrollbars */
+    ::-webkit-scrollbar {
+      width: 8px;
+    }
+    ::-webkit-scrollbar-track {
+      background: rgba(15, 23, 42, 0.6);
+    }
+    ::-webkit-scrollbar-thumb {
+      background: #4c97ff;
+      border-radius: 4px;
+    }
+    
+    /* Pulse glow */
+    @keyframes subtleGlow {
+      0%, 100% { box-shadow: 0 0 15px rgba(76, 151, 255, 0.4); }
+      50% { box-shadow: 0 0 25px rgba(76, 151, 255, 0.8); }
+    }
+    .stage-glow {
+      animation: subtleGlow 3s infinite ease-in-out;
+    }
+  </style>
+</head>
+<body class="min-h-screen text-slate-100 flex flex-col items-center justify-start p-2 sm:p-4">
+
+  <!-- Top Navigation & Header -->
+  <header class="w-full max-w-4xl mx-auto flex items-center justify-between py-2 px-3 sm:px-4 bg-slate-900/80 backdrop-blur-md rounded-2xl border border-slate-700/60 shadow-lg mb-3">
+    <div class="flex items-center gap-3">
+      <div class="w-10 h-10 rounded-xl scratch-orange flex items-center justify-center font-game font-bold text-white text-xl shadow-md">
+        🐱
+      </div>
+      <div>
+        <h1 class="text-base sm:text-xl font-bold font-game tracking-wide text-amber-400">Scratch 動作大師挑戰賽</h1>
+        <p class="text-xs text-slate-400 hidden sm:block">座標航行 × 動作積木 × 宇宙探險</p>
+      </div>
+    </div>
+    
+    <div class="flex items-center gap-3">
+      <!-- Mute SFX Toggle -->
+      <button id="soundToggleBtn" onclick="toggleAudio()" class="px-3 py-1.5 rounded-xl bg-slate-800 hover:bg-slate-700 border border-slate-600 text-xs font-semibold flex items-center gap-1.5 transition">
+        <span id="soundIcon">🔊</span>
+        <span id="soundText" class="hidden sm:inline">音效開</span>
+      </button>
+      
+      <!-- Stage & Score indicator (hidden on start screen) -->
+      <div id="topStats" class="hidden items-center gap-2">
+        <div class="bg-indigo-950/80 border border-indigo-700/60 px-3 py-1 rounded-xl text-center">
+          <span class="text-[10px] text-indigo-300 block uppercase font-bold">目前得分</span>
+          <span id="navScore" class="text-lg font-bold font-game text-amber-400">0</span>
+        </div>
+      </div>
+    </div>
+  </header>
+
+  <main class="w-full max-w-4xl flex-1 flex flex-col items-center justify-center relative">
+
+    <!-- VIEW 1: START SCREEN -->
+    <section id="startScreen" class="w-full flex flex-col items-center text-center py-6 px-4">
+      <div class="relative mb-6">
+        <div class="w-28 h-28 sm:w-36 sm:h-36 mx-auto rounded-3xl bg-gradient-to-tr from-amber-500 via-yellow-400 to-sky-400 p-1 shadow-2xl shadow-amber-500/20">
+          <div class="w-full h-full bg-slate-900 rounded-[22px] flex flex-col items-center justify-center relative overflow-hidden">
+            <span class="text-5xl sm:text-6xl animate-bounce">🚀</span>
+            <span class="text-xs text-amber-300 font-bold mt-1 tracking-wider">X:0 Y:0</span>
+          </div>
+        </div>
+        <div class="absolute -bottom-2 -right-2 bg-blue-600 text-white text-xs font-bold px-2 py-1 rounded-full border border-blue-300 shadow">
+          國小進階版
+        </div>
+      </div>
+
+      <h2 class="text-2xl sm:text-4xl font-extrabold text-transparent bg-clip-text bg-gradient-to-r from-amber-300 via-orange-400 to-sky-300 mb-3">
+        挑戰你的 Scratch 動作超能力！
+      </h2>
+      
+      <p class="max-w-xl text-slate-300 text-sm sm:text-base leading-relaxed mb-6">
+        舞台座標怎麼看？滑行跟定位差在哪？面朝 90 度是哪裡？<br class="hidden sm:inline">
+        全套 10 關核心考驗：包含判斷題、情境題、積木配對與最終 BOSS 排序題！
+      </p>
+
+      <!-- Stage Previews -->
+      <div class="grid grid-cols-1 sm:grid-cols-3 gap-3 w-full max-w-2xl mb-8 text-left">
+        <div class="bg-slate-800/80 border border-slate-700 p-3.5 rounded-2xl">
+          <div class="flex items-center gap-2 text-sky-400 font-bold text-sm mb-1">
+            <span>🌱</span> 第一階段：暖身關
+          </div>
+          <p class="text-xs text-slate-400">掌握舞台中心原點與 360 度方向羅盤。</p>
+        </div>
+        <div class="bg-slate-800/80 border border-slate-700 p-3.5 rounded-2xl">
+          <div class="flex items-center gap-2 text-amber-400 font-bold text-sm mb-1">
+            <span>⚡</span> 第二階段：核心挑戰
+          </div>
+          <p class="text-xs text-slate-400">搞懂滑行、定位、X軸範圍與旋轉方式。</p>
+        </div>
+        <div class="bg-slate-800/80 border border-slate-700 p-3.5 rounded-2xl">
+          <div class="flex items-center gap-2 text-rose-400 font-bold text-sm mb-1">
+            <span>👑</span> 最終 Boss：大師整合
+          </div>
+          <p class="text-xs text-slate-400">積木核心功能配對與巡邏邏輯大考驗。</p>
+        </div>
+      </div>
+
+      <button id="startBtn" onclick="startGame()" class="btn-3d scratch-orange hover:bg-amber-400 text-slate-950 font-extrabold text-lg sm:text-xl px-10 py-4 rounded-2xl border-b-4 scratch-orange-border flex items-center gap-3 transition">
+        <span>開始挑戰賽</span>
+        <span class="text-xl">➔</span>
+      </button>
+      <span class="text-xs text-slate-500 mt-3">免登入・即開即玩・手機平板均支援</span>
+    </section>
+
+    <!-- VIEW 2: GAMEPLAY SCREEN -->
+    <section id="gameScreen" class="hidden w-full flex-col gap-4">
+      
+      <!-- Progress Bar & Stage Header -->
+      <div class="w-full bg-slate-900/90 rounded-2xl p-3 border border-slate-800 flex flex-col gap-2">
+        <div class="flex justify-between items-center text-xs font-bold">
+          <span id="phaseTag" class="px-2.5 py-1 rounded-lg bg-sky-950 text-sky-300 border border-sky-800">
+            第一階段：暖身關
+          </span>
+          <span id="questionCounter" class="text-slate-400">
+            第 <span class="text-white text-sm">1</span> / 10 題
+          </span>
+        </div>
+        <!-- Progress track -->
+        <div class="w-full h-2.5 bg-slate-800 rounded-full overflow-hidden">
+          <div id="progressBar" class="h-full scratch-orange transition-all duration-300" style="width: 10%;"></div>
+        </div>
+      </div>
+
+      <!-- Main Game Area: Responsive Canvas Stage + Question Box -->
+      <div class="grid grid-cols-1 lg:grid-cols-12 gap-4 items-stretch">
+        
+        <!-- Left: Interactive Scratch Stage Canvas (480x360 Scratch coordinate simulator) -->
+        <div class="lg:col-span-5 bg-slate-900/90 border border-slate-700/80 rounded-2xl p-3 flex flex-col items-center justify-between stage-glow">
+          <div class="w-full flex items-center justify-between text-xs text-slate-400 px-1 mb-2">
+            <span class="flex items-center gap-1 font-semibold text-slate-300">
+              <span class="inline-block w-2.5 h-2.5 rounded-full bg-green-500 animate-ping"></span>
+              Scratch 舞台模擬器
+            </span>
+            <span id="canvasCoordBadge" class="font-mono text-[11px] bg-slate-800 px-2 py-0.5 rounded text-amber-300 border border-slate-700">
+              X: 0 , Y: 0 (90°)
+            </span>
+          </div>
+
+          <!-- Canvas Container -->
+          <div class="w-full relative aspect-[4/3] rounded-xl overflow-hidden border-2 border-slate-700 bg-[#0f172a] shadow-inner">
+            <canvas id="stageCanvas" class="w-full h-full block"></canvas>
+            <div id="canvasAnimText" class="absolute bottom-2 left-2 bg-slate-950/80 backdrop-blur text-[11px] text-sky-300 px-2 py-0.5 rounded border border-slate-700 pointer-events-none transition-opacity duration-300">
+              中心點原點 (0,0)
+            </div>
+          </div>
+
+          <!-- Quick Canvas Control / Action preview -->
+          <div class="w-full mt-2 flex items-center justify-between text-[11px] text-slate-400">
+            <span>寬度 480 (-240 ~ 240)</span>
+            <span>高度 360 (-180 ~ 180)</span>
+          </div>
+        </div>
+
+        <!-- Right: Question and Interaction Panel -->
+        <div class="lg:col-span-7 bg-slate-900/90 border border-slate-700/80 rounded-2xl p-4 sm:p-5 flex flex-col justify-between">
+          <div>
+            <!-- Question Type & Prompt -->
+            <div class="flex items-center gap-2 mb-2">
+              <span id="questionTypeBadge" class="text-xs font-bold px-2 py-0.5 rounded-md bg-purple-950 text-purple-300 border border-purple-800">
+                判斷題
+              </span>
+              <span id="rewardBadge" class="text-xs font-semibold text-amber-400">+100 分</span>
+            </div>
+            <h3 id="questionTitle" class="text-base sm:text-lg font-bold text-white leading-snug min-h-[48px] flex items-center">
+              Scratch 舞台正中央的中心點座標數值是 (0,0)。
+            </h3>
+          </div>
+
+          <!-- Dynamic Interaction Area (Swapped based on question type) -->
+          <div id="interactionContainer" class="my-4 min-h-[160px] flex flex-col justify-center">
+            <!-- Injected by JavaScript -->
+          </div>
+
+          <!-- Bottom Submit / Action / Hint bar -->
+          <div id="actionToolbar" class="flex items-center justify-between pt-2 border-t border-slate-800">
+            <span class="text-xs text-slate-400" id="tipNotice">💡 點選最適合的選項</span>
+            <button id="confirmBtn" style="display:none;" onclick="confirmComplexAnswer()" class="btn-3d scratch-blue hover:bg-sky-400 text-white font-bold text-sm px-6 py-2.5 rounded-xl border-b-2 scratch-blue-border">
+              送出答案
+            </button>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <!-- MODAL: Instant Feedback Modal (No alerts!) -->
+    <div id="feedbackModal" class="fixed inset-0 bg-slate-950/80 backdrop-blur-sm z-50 hidden flex items-center justify-center p-4">
+      <div id="feedbackBox" class="w-full max-w-lg bg-slate-900 border-2 rounded-3xl p-5 sm:p-6 shadow-2xl flex flex-col gap-4 transform transition-all scale-95 opacity-0">
+        <!-- Status Icon & Title -->
+        <div class="flex items-center gap-3">
+          <div id="feedbackIcon" class="w-12 h-12 rounded-2xl flex items-center justify-center text-2xl font-bold">
+            <!-- Icon -->
+          </div>
+          <div>
+            <h4 id="feedbackStatusTitle" class="text-xl font-black">答對了！</h4>
+            <span id="feedbackSubMsg" class="text-xs text-slate-400">即時觀念解析</span>
+          </div>
+        </div>
+
+        <!-- Custom Feedback Text from Prompt -->
+        <div class="bg-slate-800/80 border border-slate-700/80 rounded-2xl p-4 text-sm leading-relaxed">
+          <div class="mb-2">
+            <span class="text-xs font-bold text-amber-400 uppercase tracking-wider block mb-1">【導師提示】</span>
+            <p id="feedbackHintText" class="text-slate-200 font-medium"></p>
+          </div>
+          <div class="pt-2 border-t border-slate-700">
+            <span class="text-xs font-bold text-sky-400 uppercase tracking-wider block mb-1">【完整解析】</span>
+            <p id="feedbackExplText" class="text-slate-300 text-xs sm:text-sm"></p>
+          </div>
+        </div>
+
+        <!-- Continue Button -->
+        <div class="flex justify-end pt-1">
+          <button id="nextQuestionBtn" onclick="nextQuestion()" class="btn-3d scratch-green hover:bg-emerald-400 text-slate-950 font-bold px-7 py-3 rounded-xl border-b-4 border-emerald-700 text-base flex items-center gap-2">
+            <span>前往下一關</span>
+            <span>➔</span>
+          </button>
+        </div>
+      </div>
+    </div>
+
+    <!-- VIEW 3: FINISH & MISTAKE RECAP SCREEN -->
+    <section id="finishScreen" class="hidden w-full flex-col items-center py-6 px-3">
+      <!-- Certificate Card -->
+      <div class="w-full max-w-2xl bg-gradient-to-b from-slate-900 to-indigo-950 border-2 border-amber-500/50 rounded-3xl p-6 sm:p-8 shadow-2xl text-center relative overflow-hidden mb-6">
+        <div class="absolute -right-12 -top-12 w-40 h-40 bg-amber-500/10 rounded-full blur-2xl"></div>
+        <div class="absolute -left-12 -bottom-12 w-40 h-40 bg-sky-500/10 rounded-full blur-2xl"></div>
+
+        <span id="finishBadgeIcon" class="text-6xl sm:text-7xl block mb-2 animate-bounce">🏆</span>
+        <span class="text-xs font-bold uppercase tracking-widest text-amber-400 bg-amber-950/80 px-3 py-1 rounded-full border border-amber-700 inline-block mb-2">
+          挑戰結算證書
+        </span>
+        
+        <h2 id="finishTitle" class="text-2xl sm:text-3xl font-black text-white mb-1">恭喜完成挑戰！</h2>
+        <p id="finishRankName" class="text-lg font-bold text-amber-300 mb-4 font-game">獲得稱號：Scratch 宇宙動作大師</p>
+
+        <!-- Stats Grid -->
+        <div class="grid grid-cols-3 gap-2 sm:gap-4 max-w-md mx-auto my-4">
+          <div class="bg-slate-800/80 border border-slate-700 p-3 rounded-2xl">
+            <span class="text-[11px] text-slate-400 block font-bold">總得分</span>
+            <span id="finalScore" class="text-xl sm:text-2xl font-black text-amber-400 font-game">1000</span>
+          </div>
+          <div class="bg-slate-800/80 border border-slate-700 p-3 rounded-2xl">
+            <span class="text-[11px] text-slate-400 block font-bold">答對題數</span>
+            <span id="finalCorrectCount" class="text-xl sm:text-2xl font-black text-green-400 font-game">10 / 10</span>
+          </div>
+          <div class="bg-slate-800/80 border border-slate-700 p-3 rounded-2xl">
+            <span class="text-[11px] text-slate-400 block font-bold">正確率</span>
+            <span id="finalAccuracy" class="text-xl sm:text-2xl font-black text-sky-400 font-game">100%</span>
+          </div>
+        </div>
+
+        <div class="flex flex-wrap items-center justify-center gap-3 mt-6">
+          <button onclick="restartGame()" class="btn-3d scratch-orange hover:bg-amber-400 text-slate-950 font-extrabold px-8 py-3.5 rounded-2xl border-b-4 scratch-orange-border text-base flex items-center gap-2">
+            <span>🔄 再次挑戰刷滿分</span>
+          </button>
+        </div>
+      </div>
+
+      <!-- Mistake Review Section -->
+      <div class="w-full max-w-2xl bg-slate-900/90 border border-slate-800 rounded-3xl p-5 sm:p-6 mb-8">
+        <div class="flex items-center justify-between mb-4 border-b border-slate-800 pb-3">
+          <h3 class="text-base sm:text-lg font-bold text-white flex items-center gap-2">
+            <span>📝</span> 答題檢討與錯題筆記
+          </h3>
+          <span id="mistakeBadge" class="text-xs px-2.5 py-1 rounded-full font-bold bg-slate-800 text-slate-300">
+            全部掌握
+          </span>
+        </div>
+        
+        <div id="mistakeList" class="flex flex-col gap-3">
+          <!-- Injected dynamically -->
+        </div>
+      </div>
+    </section>
+
+  </main>
+
+  <script>
+    /* Question Database - Exact questions, feedback, and explanations provided */
+    const QUESTIONS_DATA = [
+      {
+        id: 1,
+        phase: "第一階段：暖身關",
+        type: "判斷題",
+        typeCode: "boolean",
+        title: "Scratch 舞台正中央的中心點座標數值是 (0,0)。",
+        options: ["(A) 對", "(B) 錯"],
+        answer: 0, // A
+        correctFeedback: "答對了！(0,0) 就是整個舞台的中心原點。",
+        wrongHint: "再想想看，中心點的數字通常是什麼呢？",
+        explanation: "Scratch 的舞台中心原點座標就是 X:0, Y:0。",
+        canvasState: { x: 0, y: 0, dir: 90, anim: 'idle' }
+      },
+      {
+        id: 2,
+        phase: "第一階段：暖身關",
+        type: "選擇題",
+        typeCode: "choice",
+        title: "在 Scratch 的方向羅盤中，面朝「90 度」是指哪一個方向？",
+        options: ["(A) 正上方", "(B) 正右方", "(C) 正下方", "(D) 正左方"],
+        answer: 1, // B
+        correctFeedback: "沒錯，就是這個概念！",
+        wrongHint: "看看羅盤，0度在上面，順時針轉90度會指向哪裡呢？",
+        explanation: "在 Scratch 中，0度朝上、90度朝右、180度朝下、-90度朝左。",
+        canvasState: { x: 0, y: 0, dir: 90, anim: 'compass' }
+      },
+      {
+        id: 3,
+        phase: "第二階段：核心挑戰",
+        type: "概念比較題",
+        typeCode: "choice",
+        title: "如果想要看到角色在 2 秒內「慢慢走」到舞台中央，應該使用哪一種積木？",
+        options: ["(A) 定位 (Go To)", "(B) 滑行 (Glide)"],
+        answer: 1, // B
+        correctFeedback: "太好了，你抓到重點了！",
+        wrongHint: "定位積木會「瞬間移動」，哪一個積木才有動畫效果呢？",
+        explanation: "「滑行」積木允許設定秒數，角色會在指定時間內平滑位移，適合做動畫。而「定位」是瞬間移動。",
+        canvasState: { x: -160, y: 80, dir: 90, anim: 'glide' }
+      },
+      {
+        id: 4,
+        phase: "第二階段：核心挑戰",
+        type: "情境應用題",
+        typeCode: "choice",
+        title: "我想讓角色不斷往右邊移動，應該使用「X 改變 10」還是「X 設為 10」？",
+        options: ["(A) X 改變 10", "(B) X 設為 10"],
+        answer: 0, // A
+        correctFeedback: "完全正確！相對位移是持續移動的關鍵。",
+        wrongHint: "「設為」會把角色綁死在同一個地方喔，試試另一個。",
+        explanation: "「改變」是相對位移，會在原有座標上累加，適合持續移動；「設為」是絕對位移，會強制把角色固定在指定位置。",
+        canvasState: { x: -120, y: 0, dir: 90, anim: 'stepX' }
+      },
+      {
+        id: 5,
+        phase: "第二階段：核心挑戰",
+        type: "選擇題",
+        typeCode: "choice",
+        title: "當角色碰到邊緣反彈時，為了防止角色上下顛倒，我們應該把旋轉方式設為什麼？",
+        options: ["(A) 不設限", "(B) 左右翻轉", "(C) 不旋轉"],
+        answer: 1, // B
+        correctFeedback: "答對了！這是製作遊戲最常用的設定。",
+        wrongHint: "想想看，我們要防止上下顛倒，只允許他左右看，該選哪個？",
+        explanation: "設定為「左右翻轉」可以防止角色轉向時上下顛倒；「不設限」會360度旋轉；「不旋轉」則會固定外觀。",
+        canvasState: { x: 190, y: 0, dir: -90, anim: 'flip' }
+      },
+      {
+        id: 6,
+        phase: "第二階段：核心挑戰",
+        type: "判斷題",
+        typeCode: "boolean",
+        title: "Scratch 舞台的 X 軸（左右寬度）範圍是從 -180 到 180。",
+        options: ["(A) 對", "(B) 錯"],
+        answer: 1, // B (錯)
+        correctFeedback: "觀念很清楚喔！",
+        wrongHint: "回憶一下，舞台是長方形的，比較寬的那一邊（左右）數字應該比較大喔！",
+        explanation: "X 軸（左右）的範圍是 -240 到 240；Y 軸（上下）的範圍才是 -180 到 180。",
+        canvasState: { x: 0, y: 0, dir: 90, anim: 'axisShow' }
+      },
+      {
+        id: 7,
+        phase: "第二階段：核心挑戰",
+        type: "情境應用題",
+        typeCode: "choice",
+        title: "你想製作一個發射子彈的遊戲，要讓子彈有「平滑射出軌跡」的動畫，最適合搭配哪個積木？",
+        options: ["(A) 定位積木", "(B) 滑行積木", "(C) 面朝積木"],
+        answer: 1, // B
+        correctFeedback: "沒錯，滑行積木就是製作飛行軌跡的好幫手！",
+        wrongHint: "這個積木可以設定秒數，讓它在時間內平滑移動喔。",
+        explanation: "「滑行」積木適合用於子彈平滑射出的軌跡或緩慢升起的雲朵。",
+        canvasState: { x: -140, y: -50, dir: 45, anim: 'bullet' }
+      },
+      {
+        id: 8,
+        phase: "第三階段：挑戰關",
+        type: "選擇題",
+        typeCode: "choice",
+        title: "角色目前面朝 0 度（正上方），如果你想要他改面向「正左方」，你要把方向改成幾度？",
+        options: ["(A) 90度", "(B) 180度", "(C) -90度"],
+        answer: 2, // C
+        correctFeedback: "方向感極佳！",
+        wrongHint: "0度向上，90度向右，那左邊應該是負數喔。",
+        explanation: "依據 Scratch 環狀度數邏輯，-90度是朝向正左方。",
+        canvasState: { x: 0, y: 0, dir: -90, anim: 'compassLeft' }
+      },
+      {
+        id: 9,
+        phase: "第三階段：挑戰關",
+        type: "配對題",
+        typeCode: "match",
+        title: "請找出積木與其核心功能的正確配對！（點選左側積木，再點選右側對應功能）",
+        pairs: [
+          { key: "定位 (Go to)", val: "瞬間移動" },
+          { key: "滑行 (Glide)", val: "平滑動畫" },
+          { key: "面朝 (Point in)", val: "瞬間轉向" },
+          { key: "改變 (Change)", val: "步進位移 (數值累加)" }
+        ],
+        correctFeedback: "太厲害了，大師速查表你都背起來了！",
+        wrongHint: "回想一下，哪一個是加法？哪一個是瞬間設定？",
+        explanation: "定位=瞬間移動；滑行=平滑動畫；面朝=瞬間轉向；改變=數值累加。",
+        canvasState: { x: 0, y: 0, dir: 90, anim: 'matching' }
+      },
+      {
+        id: 10,
+        phase: "最終 Boss：概念整合關",
+        type: "排序題",
+        typeCode: "order",
+        title: "你要製作一個標準的「巡邏角色」。遊戲開始時，角色要先回到中心點，設定好不會顛倒，然後不斷往前走，碰到牆壁就回頭。請排列出正確的程式邏輯順序：",
+        items: [
+          { id: 'A', text: "重複執行：移動 10 點、碰到邊緣就反彈" },
+          { id: 'B', text: "定位到 X:0, Y:0" },
+          { id: 'C', text: "迴轉方式設為「左右翻轉」" },
+          { id: 'D', text: "當綠旗被點擊" }
+        ],
+        correctOrder: ['D', 'B', 'C', 'A'],
+        correctFeedback: "你完全掌握了動作積木的核心邏輯，恭喜成為 Scratch 動作大師！",
+        wrongHint: "程式的開頭通常是綠旗，接著要先設定好初始位置和狀態，最後才是讓它一直動的迴圈喔。",
+        explanation: "標準巡邏邏輯為：1. 初始化（點擊綠旗後定位） 2. 設定風格（左右翻轉避免倒立） 3. 迴圈控制與邊界處理（重複執行移動並偵測邊緣反彈）。",
+        canvasState: { x: 0, y: 0, dir: 90, anim: 'patrol' }
+      }
+    ];
+
+    let soundEnabled = true;
+    let synth = null;
+    let polySynth = null;
+
+    function initAudio() {
+      try {
+        if (!synth && window.Tone) {
+          synth = new Tone.Synth({
+            oscillator: { type: "triangle" },
+            envelope: { attack: 0.005, decay: 0.1, sustain: 0.1, release: 0.1 }
+          }).toDestination();
+
+          polySynth = new Tone.PolySynth(Tone.Synth).toDestination();
+        }
+      } catch (e) {
+        console.warn("Audio init warning:", e);
+      }
+    }
+
+    function toggleAudio() {
+      soundEnabled = !soundEnabled;
+      const icon = document.getElementById('soundIcon');
+      const text = document.getElementById('soundText');
+      if (soundEnabled) {
+        icon.textContent = "🔊";
+        text.textContent = "音效開";
+        playTone('click');
+      } else {
+        icon.textContent = "🔇";
+        text.textContent = "靜音";
+      }
+    }
+
+    function playTone(type) {
+      if (!soundEnabled) return;
+      try {
+        if (Tone.context.state !== 'running') {
+          Tone.start();
+        }
+        initAudio();
+        const now = Tone.now();
+        if (type === 'correct') {
+          polySynth.triggerAttackRelease(["C5", "E5", "G5", "C6"], "16n", now);
+        } else if (type === 'wrong') {
+          synth.triggerAttackRelease("F3", "8n", now);
+          synth.triggerAttackRelease("D3", "8n", now + 0.12);
+        } else if (type === 'click') {
+          synth.triggerAttackRelease("A5", "32n", now);
+        } else if (type === 'win') {
+          polySynth.triggerAttackRelease(["C4", "G4", "C5"], "8n", now);
+          polySynth.triggerAttackRelease(["D4", "A4", "D5"], "8n", now + 0.15);
+          polySynth.triggerAttackRelease(["E4", "B4", "E5"], "4n", now + 0.3);
+          polySynth.triggerAttackRelease(["G4", "C5", "G5", "C6"], "2n", now + 0.5);
+        }
+      } catch (err) {
+        // Audio fallback
+      }
+    }
+
+    let currentQIndex = 0;
+    let score = 0;
+    let userAnswers = []; // records { qIndex, isCorrect, chosenText, correctText }
+    let matchSelection = { left: null, right: null };
+    let userMatchMap = {}; // leftIndex -> rightIndex
+    let currentOrderList = [];
+
+    function startGame() {
+      playTone('click');
+      currentQIndex = 0;
+      score = 0;
+      userAnswers = [];
+      
+      document.getElementById('startScreen').classList.add('hidden');
+      document.getElementById('finishScreen').classList.add('hidden');
+      document.getElementById('gameScreen').classList.remove('hidden');
+      document.getElementById('topStats').classList.remove('hidden');
+      document.getElementById('topStats').classList.add('flex');
+      
+      updateScoreUI();
+      renderQuestion();
+      initCanvas();
+    }
+
+    function updateScoreUI() {
+      document.getElementById('navScore').textContent = score;
+    }
+
+    function renderQuestion() {
+      const q = QUESTIONS_DATA[currentQIndex];
+      const total = QUESTIONS_DATA.length;
+
+      // Update Phase & Counter
+      document.getElementById('phaseTag').textContent = q.phase;
+      document.getElementById('questionCounter').innerHTML = `第 <span class="text-white text-sm font-bold">${currentQIndex + 1}</span> / ${total} 題`;
+      document.getElementById('progressBar').style.width = `${((currentQIndex + 1) / total) * 100}%`;
+
+      // Badge & Title
+      document.getElementById('questionTypeBadge').textContent = q.type;
+      document.getElementById('questionTitle').textContent = q.title;
+
+      const container = document.getElementById('interactionContainer');
+      const confirmBtn = document.getElementById('confirmBtn');
+      const tipNotice = document.getElementById('tipNotice');
+      container.innerHTML = "";
+
+      // Hide confirm button by default for standard choices
+      confirmBtn.style.display = "none";
+
+      // Trigger canvas simulation state for current question
+      setStageSimulation(q.canvasState);
+
+      if (q.typeCode === 'boolean' || q.typeCode === 'choice') {
+        tipNotice.textContent = "💡 點選正確按鈕直接作答";
+        const grid = document.createElement('div');
+        grid.className = q.options.length === 2 
+          ? "grid grid-cols-1 sm:grid-cols-2 gap-3.5" 
+          : "grid grid-cols-1 sm:grid-cols-2 gap-3";
+
+        q.options.forEach((optText, optIdx) => {
+          const btn = document.createElement('button');
+          btn.className = "btn-3d w-full text-left p-4 rounded-2xl bg-slate-800 hover:bg-slate-700/90 border-2 border-slate-700 hover:border-sky-400 text-white font-bold text-base sm:text-lg transition flex items-center justify-between";
+          btn.innerHTML = `
+            <span>${optText}</span>
+            <span class="w-6 h-6 rounded-full bg-slate-700 border border-slate-600 flex items-center justify-center text-xs text-slate-300">➜</span>
+          `;
+          btn.onclick = () => handleChoiceAnswer(optIdx);
+          grid.appendChild(btn);
+        });
+        container.appendChild(grid);
+      } 
+      else if (q.typeCode === 'match') {
+        tipNotice.textContent = "💡 依序點擊「左側積木」與「右側功能」進行配對";
+        confirmBtn.style.display = "inline-flex";
+        confirmBtn.textContent = "確認配對";
+        renderMatchingUI(container, q);
+      } 
+      else if (q.typeCode === 'order') {
+        tipNotice.textContent = "💡 使用上下按鈕調整積木積木執行順序";
+        confirmBtn.style.display = "inline-flex";
+        confirmBtn.textContent = "送出程式順序";
+        currentOrderList = [...q.items];
+        renderOrderUI(container);
+      }
+    }
+
+    let shuffledRight = [];
+    function renderMatchingUI(container, q) {
+      userMatchMap = {};
+      matchSelection = { left: null, right: null };
+
+      // Generate shuffled right indices once per load
+      shuffledRight = q.pairs.map((p, idx) => ({ text: p.val, origIndex: idx }));
+      shuffledRight.sort(() => Math.random() - 0.5);
+
+      const wrapper = document.createElement('div');
+      wrapper.className = "flex flex-col gap-2";
+
+      const grid = document.createElement('div');
+      grid.className = "grid grid-cols-2 gap-2 sm:gap-3";
+
+      // Left column: Blocks
+      const leftCol = document.createElement('div');
+      leftCol.className = "flex flex-col gap-2";
+      q.pairs.forEach((pair, idx) => {
+        const item = document.createElement('button');
+        item.id = `match-left-${idx}`;
+        item.className = "match-btn p-3 rounded-xl bg-blue-950/80 border-2 border-blue-600 text-sky-200 font-bold text-xs sm:text-sm text-left transition hover:bg-blue-900";
+        item.innerHTML = `<span class="inline-block w-4 h-4 rounded-full bg-blue-500 text-slate-900 text-[10px] text-center font-bold mr-1.5">${idx+1}</span>${pair.key}`;
+        item.onclick = () => selectMatchLeft(idx);
+        leftCol.appendChild(item);
+      });
+
+      // Right column: Functions
+      const rightCol = document.createElement('div');
+      rightCol.className = "flex flex-col gap-2";
+      shuffledRight.forEach((itemObj, rIdx) => {
+        const item = document.createElement('button');
+        item.id = `match-right-${rIdx}`;
+        item.className = "match-btn p-3 rounded-xl bg-slate-800/90 border-2 border-slate-700 text-slate-200 font-medium text-xs sm:text-sm text-left transition hover:border-slate-500";
+        item.innerHTML = `<span class="badge-link mr-1 text-[11px] text-slate-400">〇</span>${itemObj.text}`;
+        item.onclick = () => selectMatchRight(rIdx);
+        rightCol.appendChild(item);
+      });
+
+      grid.appendChild(leftCol);
+      grid.appendChild(rightCol);
+      wrapper.appendChild(grid);
+
+      // Connection Status Pill
+      const statusNotice = document.createElement('div');
+      statusNotice.id = "matchStatusNotice";
+      statusNotice.className = "text-center text-xs text-amber-300 font-medium py-1";
+      statusNotice.textContent = "已配對 0 / 4 組";
+      wrapper.appendChild(statusNotice);
+
+      container.appendChild(wrapper);
+    }
+
+    function selectMatchLeft(idx) {
+      playTone('click');
+      matchSelection.left = idx;
+      // Highlight left UI
+      document.querySelectorAll('[id^="match-left-"]').forEach(el => el.classList.remove('ring-4', 'ring-amber-400'));
+      const target = document.getElementById(`match-left-${idx}`);
+      if (target) target.classList.add('ring-4', 'ring-amber-400');
+      checkAndApplyPair();
+    }
+
+    function selectMatchRight(rIdx) {
+      playTone('click');
+      matchSelection.right = rIdx;
+      // Highlight right UI
+      document.querySelectorAll('[id^="match-right-"]').forEach(el => el.classList.remove('ring-4', 'ring-sky-400'));
+      const target = document.getElementById(`match-right-${rIdx}`);
+      if (target) target.classList.add('ring-4', 'ring-sky-400');
+      checkAndApplyPair();
+    }
+
+    function checkAndApplyPair() {
+      if (matchSelection.left !== null && matchSelection.right !== null) {
+        const leftIdx = matchSelection.left;
+        const rightIdx = matchSelection.right;
+        userMatchMap[leftIdx] = rightIdx;
+
+        // Reset rings
+        document.getElementById(`match-left-${leftIdx}`)?.classList.remove('ring-4', 'ring-amber-400');
+        document.getElementById(`match-right-${rightIdx}`)?.classList.remove('ring-4', 'ring-sky-400');
+
+        // Style paired items with matching color
+        const colorPalette = ["#ffab19", "#4c97ff", "#59c059", "#9966ff"];
+        const color = colorPalette[leftIdx % colorPalette.length];
+        
+        const leftEl = document.getElementById(`match-left-${leftIdx}`);
+        const rightEl = document.getElementById(`match-right-${rightIdx}`);
+        if (leftEl) leftEl.style.borderColor = color;
+        if (rightEl) {
+          rightEl.style.borderColor = color;
+          rightEl.innerHTML = `<span class="font-bold mr-1 text-[11px]" style="color:${color}">✔ 配對 [${leftIdx+1}]</span>${shuffledRight[rightIdx].text}`;
+        }
+
+        matchSelection.left = null;
+        matchSelection.right = null;
+
+        const count = Object.keys(userMatchMap).length;
+        document.getElementById('matchStatusNotice').textContent = `已配對 ${count} / 4 組`;
+      }
+    }
+
+    function renderOrderUI(container) {
+      container.innerHTML = "";
+      const list = document.createElement('div');
+      list.className = "flex flex-col gap-2";
+
+      currentOrderList.forEach((item, index) => {
+        const row = document.createElement('div');
+        row.className = "flex items-center justify-between p-3 bg-slate-800 border-2 border-slate-700 rounded-xl transition";
+        row.innerHTML = `
+          <div class="flex items-center gap-2">
+            <span class="w-7 h-7 rounded-lg bg-amber-500 text-slate-950 font-black text-sm flex items-center justify-center">
+              ${index + 1}
+            </span>
+            <span class="text-xs sm:text-sm font-bold text-slate-100">${item.text}</span>
+          </div>
+          <div class="flex items-center gap-1">
+            <button onclick="moveOrderItem(${index}, -1)" class="w-8 h-8 rounded-lg bg-slate-700 hover:bg-slate-600 text-white flex items-center justify-center font-bold text-xs disabled:opacity-30 disabled:pointer-events-none" ${index === 0 ? 'disabled' : ''}>▲</button>
+            <button onclick="moveOrderItem(${index}, 1)" class="w-8 h-8 rounded-lg bg-slate-700 hover:bg-slate-600 text-white flex items-center justify-center font-bold text-xs disabled:opacity-30 disabled:pointer-events-none" ${index === currentOrderList.length - 1 ? 'disabled' : ''}>▼</button>
+          </div>
+        `;
+        list.appendChild(row);
+      });
+
+      container.appendChild(list);
+    }
+
+    function moveOrderItem(index, direction) {
+      playTone('click');
+      const targetIndex = index + direction;
+      if (targetIndex < 0 || targetIndex >= currentOrderList.length) return;
+      const temp = currentOrderList[index];
+      currentOrderList[index] = currentOrderList[targetIndex];
+      currentOrderList[targetIndex] = temp;
+      renderOrderUI(document.getElementById('interactionContainer'));
+    }
+
+    function handleChoiceAnswer(chosenIdx) {
+      const q = QUESTIONS_DATA[currentQIndex];
+      const isCorrect = (chosenIdx === q.answer);
+      processFeedback(isCorrect, q.options[chosenIdx], q.options[q.answer]);
+    }
+
+    function confirmComplexAnswer() {
+      const q = QUESTIONS_DATA[currentQIndex];
+      if (q.typeCode === 'match') {
+        const keys = Object.keys(userMatchMap);
+        if (keys.length < q.pairs.length) {
+          // Provide visual hint
+          document.getElementById('tipNotice').textContent = "⚠️ 請先將所有 4 組積木與功能完成配對！";
+          playTone('wrong');
+          return;
+        }
+        // Validate matching correctness
+        let allCorrect = true;
+        keys.forEach(k => {
+          const lIdx = parseInt(k, 10);
+          const rIdx = userMatchMap[lIdx];
+          const matchedOrigIdx = shuffledRight[rIdx].origIndex;
+          if (lIdx !== matchedOrigIdx) {
+            allCorrect = false;
+          }
+        });
+        processFeedback(allCorrect, "你的配對結果", "正確功能對應表");
+      } 
+      else if (q.typeCode === 'order') {
+        const currentIds = currentOrderList.map(item => item.id);
+        const isCorrect = currentIds.every((val, index) => val === q.correctOrder[index]);
+        processFeedback(isCorrect, currentIds.join(" ➔ "), q.correctOrder.join(" ➔ "));
+      }
+    }
+
+    function processFeedback(isCorrect, userText, correctText) {
+      const q = QUESTIONS_DATA[currentQIndex];
+      if (isCorrect) {
+        score += 100;
+        playTone('correct');
+      } else {
+        playTone('wrong');
+      }
+      updateScoreUI();
+
+      userAnswers.push({
+        questionId: q.id,
+        title: q.title,
+        isCorrect: isCorrect,
+        userChoice: userText,
+        correctAnswer: correctText,
+        hint: q.wrongHint,
+        explanation: q.explanation
+      });
+
+      // Populate Modal Content
+      const modal = document.getElementById('feedbackModal');
+      const box = document.getElementById('feedbackBox');
+      const icon = document.getElementById('feedbackIcon');
+      const title = document.getElementById('feedbackStatusTitle');
+      const subMsg = document.getElementById('feedbackSubMsg');
+      const hintText = document.getElementById('feedbackHintText');
+      const explText = document.getElementById('feedbackExplText');
+
+      if (isCorrect) {
+        box.className = "w-full max-w-lg bg-slate-900 border-2 border-emerald-500 rounded-3xl p-5 sm:p-6 shadow-2xl flex flex-col gap-4 transform transition-all";
+        icon.className = "w-12 h-12 rounded-2xl bg-emerald-500/20 text-emerald-400 border border-emerald-500 flex items-center justify-center text-2xl font-bold";
+        icon.innerHTML = "🎉";
+        title.className = "text-xl font-black text-emerald-400";
+        title.textContent = "回答正確！(+100分)";
+        subMsg.textContent = q.correctFeedback;
+        hintText.textContent = q.correctFeedback;
+      } else {
+        box.className = "w-full max-w-lg bg-slate-900 border-2 border-rose-500 rounded-3xl p-5 sm:p-6 shadow-2xl flex flex-col gap-4 transform transition-all";
+        icon.className = "w-12 h-12 rounded-2xl bg-rose-500/20 text-rose-400 border border-rose-500 flex items-center justify-center text-2xl font-bold";
+        icon.innerHTML = "💡";
+        title.className = "text-xl font-black text-rose-400";
+        title.textContent = "差一點點！觀念補給中";
+        subMsg.textContent = "別氣餒，先看提示建立深刻記憶！";
+        hintText.textContent = q.wrongHint;
+      }
+
+      explText.textContent = q.explanation;
+
+      // Show Modal
+      modal.classList.remove('hidden');
+      setTimeout(() => {
+        box.classList.remove('scale-95', 'opacity-0');
+        box.classList.add('scale-100', 'opacity-100');
+      }, 20);
+    }
+
+    function nextQuestion() {
+      playTone('click');
+      const modal = document.getElementById('feedbackModal');
+      modal.classList.add('hidden');
+
+      currentQIndex++;
+      if (currentQIndex < QUESTIONS_DATA.length) {
+        renderQuestion();
+      } else {
+        finishGame();
+      }
+    }
+
+    function finishGame() {
+      playTone('win');
+      document.getElementById('gameScreen').classList.add('hidden');
+      document.getElementById('finishScreen').classList.remove('hidden');
+      document.getElementById('finishScreen').classList.add('flex');
+
+      const total = QUESTIONS_DATA.length;
+      const correctCount = userAnswers.filter(a => a.isCorrect).length;
+      const accuracy = Math.round((correctCount / total) * 100);
+
+      document.getElementById('finalScore').textContent = score;
+      document.getElementById('finalCorrectCount').textContent = `${correctCount} / ${total}`;
+      document.getElementById('finalAccuracy').textContent = `${accuracy}%`;
+
+      const titleEl = document.getElementById('finishTitle');
+      const rankEl = document.getElementById('finishRankName');
+      const badgeIcon = document.getElementById('finishBadgeIcon');
+
+      if (accuracy === 100) {
+        badgeIcon.textContent = "👑";
+        titleEl.textContent = "太神啦！滿分通關！";
+        rankEl.textContent = "獲得頂級稱號：Scratch 宇宙動作傳奇大師";
+      } else if (accuracy >= 80) {
+        badgeIcon.textContent = "🚀";
+        titleEl.textContent = "實力堅強！順利過關！";
+        rankEl.textContent = "獲得稱號：資深星際動作導航員";
+      } else if (accuracy >= 60) {
+        badgeIcon.textContent = "🧭";
+        titleEl.textContent = "挑戰成功！觀念持續進步中！";
+        rankEl.textContent = "獲得稱號：新星探索隊員";
+      } else {
+        badgeIcon.textContent = "🌱";
+        titleEl.textContent = "完成挑戰！打好地基最重要！";
+        rankEl.textContent = "獲得稱號：見習積木學徒";
+      }
+
+      // Populate Mistake Review
+      const mistakeList = document.getElementById('mistakeList');
+      const mistakeBadge = document.getElementById('mistakeBadge');
+      mistakeList.innerHTML = "";
+
+      const mistakes = userAnswers.filter(a => !a.isCorrect);
+      if (mistakes.length === 0) {
+        mistakeBadge.textContent = "完美無錯題";
+        mistakeBadge.className = "text-xs px-2.5 py-1 rounded-full font-bold bg-emerald-950 text-emerald-300 border border-emerald-700";
+        mistakeList.innerHTML = `
+          <div class="text-center py-8 text-slate-400 bg-slate-800/40 rounded-2xl border border-slate-800">
+            <span class="text-3xl block mb-2">⭐</span>
+            <p class="font-bold text-emerald-400">太棒了！所有觀念全部正確！</p>
+            <p class="text-xs text-slate-400 mt-1">你已經完全掌握 Scratch 舞台座標系統與動作積木核心！</p>
+          </div>
+        `;
+      } else {
+        mistakeBadge.textContent = `共 ${mistakes.length} 題需複習`;
+        mistakeBadge.className = "text-xs px-2.5 py-1 rounded-full font-bold bg-rose-950 text-rose-300 border border-rose-700";
+
+        mistakes.forEach(item => {
+          const card = document.createElement('div');
+          card.className = "bg-slate-800/90 border border-slate-700 rounded-2xl p-4 text-left";
+          card.innerHTML = `
+            <div class="flex items-center gap-2 mb-1.5">
+              <span class="text-xs font-bold px-2 py-0.5 rounded bg-rose-950 text-rose-300 border border-rose-800">第 ${item.questionId} 題</span>
+              <h5 class="text-sm font-bold text-white">${item.title}</h5>
+            </div>
+            <div class="bg-slate-900/80 rounded-xl p-3 my-2 text-xs border border-slate-800 space-y-1">
+              <p class="text-slate-400"><span class="text-amber-400 font-bold">提示回想：</span>${item.hint}</p>
+              <p class="text-slate-300"><span class="text-sky-400 font-bold">觀念解析：</span>${item.explanation}</p>
+            </div>
+          `;
+          mistakeList.appendChild(card);
+        });
+      }
+    }
+
+    function restartGame() {
+      playTone('click');
+      startGame();
+    }
+
+    // Scratch Stage Canvas simulation variables
+    let canvas, ctx;
+    let animFrameId = null;
+    let simState = {
+      x: 0,
+      y: 0,
+      dir: 90,
+      anim: 'idle',
+      glideProgress: 0,
+      patrolStep: 0,
+      patrolDir: 1
+    };
+
+    function initCanvas() {
+      canvas = document.getElementById('stageCanvas');
+      if (!canvas) return;
+      ctx = canvas.getContext('2d');
+      resizeCanvas();
+      window.addEventListener('resize', resizeCanvas);
+      if (animFrameId) cancelAnimationFrame(animFrameId);
+      animateLoop();
+    }
+
+    function resizeCanvas() {
+      if (!canvas) return;
+      const rect = canvas.getBoundingClientRect();
+      const dpr = window.devicePixelRatio || 1;
+      canvas.width = rect.width * dpr;
+      canvas.height = rect.height * dpr;
+      if (ctx) ctx.scale(dpr, dpr);
+    }
+
+    function setStageSimulation(state) {
+      if (!state) return;
+      simState.x = state.x;
+      simState.y = state.y;
+      simState.dir = state.dir;
+      simState.anim = state.anim;
+      simState.glideProgress = 0;
+      simState.patrolStep = 0;
+      simState.patrolDir = 1;
+
+      const badge = document.getElementById('canvasCoordBadge');
+      if (badge) {
+        badge.textContent = `X: ${state.x} , Y: ${state.y} (${state.dir}°)`;
+      }
+      const animText = document.getElementById('canvasAnimText');
+      if (animText) {
+        if (state.anim === 'idle') animText.textContent = "舞台原點 (0,0)";
+        else if (state.anim === 'compass') animText.textContent = "羅盤 90° 指向正右方";
+        else if (state.anim === 'glide') animText.textContent = "2秒滑行展示中...";
+        else if (state.anim === 'stepX') animText.textContent = "X 改變 10 (向右累加位移)";
+        else if (state.anim === 'flip') animText.textContent = "左右翻轉模式 (不倒立)";
+        else if (state.anim === 'axisShow') animText.textContent = "X軸: -240~240 / Y軸: -180~180";
+        else if (state.anim === 'bullet') animText.textContent = "滑行積木：平滑拋物/軌跡";
+        else if (state.anim === 'compassLeft') animText.textContent = "-90° 指向正左方";
+        else if (state.anim === 'patrol') animText.textContent = "巡邏機器人：循環移動+碰壁反彈";
+        else animText.textContent = "Scratch 座標系運作中";
+      }
+    }
+
+    let lastTime = 0;
+    function animateLoop(timestamp = 0) {
+      const dt = (timestamp - lastTime) / 1000;
+      lastTime = timestamp;
+
+      renderStageCanvas(dt);
+      animFrameId = requestAnimationFrame(animateLoop);
+    }
+
+    function renderStageCanvas(dt) {
+      if (!canvas || !ctx) return;
+      const rect = canvas.getBoundingClientRect();
+      const W = rect.width;
+      const H = rect.height;
+
+      // Coordinate converter: Scratch coords (-240..240, -180..180) to Canvas pixels
+      const toCanvasX = (sx) => (sx + 240) * (W / 480);
+      const toCanvasY = (sy) => (180 - sy) * (H / 360);
+
+      // Clear Canvas Background (Dark space grid)
+      ctx.fillStyle = "#090d16";
+      ctx.fillRect(0, 0, W, H);
+
+      // Draw subtle grid lines
+      ctx.strokeStyle = "rgba(51, 65, 85, 0.4)";
+      ctx.lineWidth = 1;
+      for (let x = -200; x <= 200; x += 100) {
+        ctx.beginPath();
+        ctx.moveTo(toCanvasX(x), 0);
+        ctx.lineTo(toCanvasX(x), H);
+        ctx.stroke();
+      }
+      for (let y = -100; y <= 100; y += 100) {
+        ctx.beginPath();
+        ctx.moveTo(0, toCanvasY(y));
+        ctx.lineTo(W, toCanvasY(y));
+        ctx.stroke();
+      }
+
+      // Draw Major Coordinate Axes
+      ctx.strokeStyle = "rgba(96, 165, 250, 0.7)";
+      ctx.lineWidth = 1.5;
+
+      // X Axis
+      ctx.beginPath();
+      ctx.moveTo(0, toCanvasY(0));
+      ctx.lineTo(W, toCanvasY(0));
+      ctx.stroke();
+
+      // Y Axis
+      ctx.beginPath();
+      ctx.moveTo(toCanvasX(0), 0);
+      ctx.lineTo(toCanvasX(0), H);
+      ctx.stroke();
+
+      // Axis Labels
+      ctx.fillStyle = "#94a3b8";
+      ctx.font = `${Math.max(10, Math.round(W * 0.024))}px monospace`;
+      ctx.fillText("-240", 6, toCanvasY(0) - 5);
+      ctx.fillText("+240", W - 38, toCanvasY(0) - 5);
+      ctx.fillText("+180", toCanvasX(0) + 6, 14);
+      ctx.fillText("-180", toCanvasX(0) + 6, H - 6);
+      ctx.fillText("(0,0)", toCanvasX(0) + 6, toCanvasY(0) + 14);
+
+      // Update character animation state
+      let currentX = simState.x;
+      let currentY = simState.y;
+      let currentDir = simState.dir;
+
+      if (simState.anim === 'glide') {
+        simState.glideProgress = (simState.glideProgress + dt * 0.6) % 1.5;
+        const p = Math.min(1, simState.glideProgress);
+        currentX = -160 + (160) * p;
+        currentY = 80 - (80) * p;
+      } 
+      else if (simState.anim === 'stepX') {
+        simState.glideProgress = (simState.glideProgress + dt * 1.5) % 3;
+        currentX = -160 + (simState.glideProgress * 80);
+      }
+      else if (simState.anim === 'patrol') {
+        simState.patrolStep += dt * 100 * simState.patrolDir;
+        if (simState.patrolStep > 180) {
+          simState.patrolDir = -1;
+          simState.dir = -90;
+        } else if (simState.patrolStep < -180) {
+          simState.patrolDir = 1;
+          simState.dir = 90;
+        }
+        currentX = simState.patrolStep;
+        currentDir = simState.dir;
+      }
+      else if (simState.anim === 'bullet') {
+        simState.glideProgress = (simState.glideProgress + dt * 1.2) % 1.2;
+        currentX = -160 + simState.glideProgress * 280;
+        currentY = -60 + simState.glideProgress * 120;
+      }
+
+      // Draw Scratch Cat Astronaut Character
+      drawScratchCat(toCanvasX(currentX), toCanvasY(currentY), currentDir, W);
+
+      // Dynamic coordinate readout sync
+      const badge = document.getElementById('canvasCoordBadge');
+      if (badge && (simState.anim === 'glide' || simState.anim === 'patrol' || simState.anim === 'stepX')) {
+        badge.textContent = `X: ${Math.round(currentX)} , Y: ${Math.round(currentY)} (${currentDir}°)`;
+      }
+    }
+
+    function drawScratchCat(cx, cy, dirDeg, stageW) {
+      ctx.save();
+      ctx.translate(cx, cy);
+
+      const size = Math.max(22, stageW * 0.07);
+
+      // Draw Direction Arrow Indicator
+      ctx.save();
+      // In Scratch: 0 is UP, 90 is RIGHT, 180 is DOWN, -90 is LEFT
+      const rad = (dirDeg - 90) * (Math.PI / 180);
+      ctx.rotate(rad);
+      ctx.strokeStyle = "rgba(251, 191, 36, 0.8)";
+      ctx.lineWidth = 2;
+      ctx.beginPath();
+      ctx.moveTo(0, 0);
+      ctx.lineTo(size * 1.3, 0);
+      ctx.lineTo(size * 1.0, -5);
+      ctx.moveTo(size * 1.3, 0);
+      ctx.lineTo(size * 1.0, 5);
+      ctx.stroke();
+      ctx.restore();
+
+      // Cat Body / Helmet
+      ctx.fillStyle = "#ffab19";
+      ctx.beginPath();
+      ctx.arc(0, 0, size * 0.7, 0, Math.PI * 2);
+      ctx.fill();
+      ctx.strokeStyle = "#e69100";
+      ctx.lineWidth = 2.5;
+      ctx.stroke();
+
+      // Ears
+      ctx.fillStyle = "#ffab19";
+      ctx.beginPath();
+      ctx.moveTo(-size * 0.6, -size * 0.3);
+      ctx.lineTo(-size * 0.8, -size * 0.9);
+      ctx.lineTo(-size * 0.1, -size * 0.6);
+      ctx.fill();
+      ctx.stroke();
+
+      ctx.beginPath();
+      ctx.moveTo(size * 0.6, -size * 0.3);
+      ctx.lineTo(size * 0.8, -size * 0.9);
+      ctx.lineTo(size * 0.1, -size * 0.6);
+      ctx.fill();
+      ctx.stroke();
+
+      // Inner Ear pink
+      ctx.fillStyle = "#f43f5e";
+      ctx.beginPath();
+      ctx.moveTo(-size * 0.5, -size * 0.4);
+      ctx.lineTo(-size * 0.65, -size * 0.75);
+      ctx.lineTo(-size * 0.2, -size * 0.55);
+      ctx.fill();
+
+      ctx.beginPath();
+      ctx.moveTo(size * 0.5, -size * 0.4);
+      ctx.lineTo(size * 0.65, -size * 0.75);
+      ctx.lineTo(size * 0.2, -size * 0.55);
+      ctx.fill();
+
+      // Eyes
+      ctx.fillStyle = "#ffffff";
+      ctx.beginPath();
+      ctx.arc(-size * 0.25, -size * 0.05, size * 0.2, 0, Math.PI * 2);
+      ctx.arc(size * 0.25, -size * 0.05, size * 0.2, 0, Math.PI * 2);
+      ctx.fill();
+
+      // Pupils
+      ctx.fillStyle = "#1e293b";
+      ctx.beginPath();
+      ctx.arc(-size * 0.22, -size * 0.05, size * 0.09, 0, Math.PI * 2);
+      ctx.arc(size * 0.28, -size * 0.05, size * 0.09, 0, Math.PI * 2);
+      ctx.fill();
+
+      // Cat Nose & Whisker Dots
+      ctx.fillStyle = "#d97706";
+      ctx.beginPath();
+      ctx.arc(0, size * 0.18, size * 0.07, 0, Math.PI * 2);
+      ctx.fill();
+
+      // Center Anchor Dot
+      ctx.fillStyle = "#ef4444";
+      ctx.beginPath();
+      ctx.arc(0, 0, 3, 0, Math.PI * 2);
+      ctx.fill();
+
+      ctx.restore();
+    }
+
+    window.addEventListener('DOMContentLoaded', () => {
+      initCanvas();
+    });
+  </script>
+</body>
+</html>
