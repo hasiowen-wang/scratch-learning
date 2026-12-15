@@ -1,32 +1,5 @@
-<!DOCTYPE html>
-<html lang="zh-Hant">
-<head>
-<meta charset="UTF-8"><meta name="viewport" content="width=device-width,initial-scale=1">
-<title>電腦課互動學習站</title>
-<style>
-:root{font-family:system-ui,"Noto Sans TC","Microsoft JhengHei",sans-serif;color:#252445;background:#f5f6fc;line-height:1.65}*{box-sizing:border-box}body{margin:0}header{background:linear-gradient(125deg,#5540a5,#785bd2 60%,#397fa3);color:white;padding:46px 24px 42px;text-align:center}header p{margin:8px auto;max-width:650px}h1{font-size:clamp(28px,5vw,48px);margin:8px 0;line-height:1.3}.eyebrow{font-weight:700;letter-spacing:.15em;font-size:13px}.wrap{max-width:1080px;margin:auto;padding:28px 20px 50px}.toolbar{display:flex;flex-wrap:wrap;gap:10px;align-items:center;justify-content:space-between;margin-bottom:22px}.filters{display:flex;gap:8px;flex-wrap:wrap}button,input{font:inherit}button{cursor:pointer;border:1px solid #d9d9e7;border-radius:24px;padding:9px 17px;background:white;color:#3f3a63;font-weight:700}button[aria-pressed=true]{background:#5c43b4;color:white;border-color:#5c43b4}input{background:white;border:1px solid #d9d9e7;border-radius:12px;padding:10px 14px;min-width:220px;max-width:100%}.grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,280px),1fr));gap:20px}.card{background:white;border:1px solid #e7e6f1;border-radius:20px;overflow:hidden;display:flex;flex-direction:column;box-shadow:0 6px 18px #2524450a}.banner{height:120px;display:grid;place-items:center;font-size:56px;background:var(--bg);border-bottom:1px solid #00000007}.content{padding:20px;display:flex;flex-direction:column;flex:1}.tag{color:#55419b;font-size:13px;font-weight:800}h2{font-size:22px;margin:7px 0}.desc{color:#56566e;margin:0 0 18px;flex:1}.go{display:block;text-align:center;background:#5540a5;color:white;text-decoration:none;padding:12px;border-radius:12px;font-weight:700}.go:hover{background:#44318b}.go:focus-visible,button:focus-visible,input:focus-visible{outline:3px solid #e8a32b;outline-offset:3px}.pending{display:block;text-align:center;padding:10px;border:1px dashed #d4d0e3;border-radius:12px;color:#666078;background:#f8f7fb;font-weight:600}footer{text-align:center;color:#6a6680;padding:24px;font-size:14px}.notice{padding:14px 18px;background:#fff;border:1px solid #e7e6f1;border-radius:12px;color:#58536d;margin-bottom:20px}.empty{text-align:center;color:#666078;padding:40px}.sr{position:absolute;clip:rect(0,0,0,0);width:1px;height:1px;overflow:hidden}@media(max-width:500px){header{padding:30px 16px}.toolbar input{width:100%}}
-</style>
-</head><body>
-<header><div class="eyebrow">COMPUTER CLASS · LEARNING LAB</div><h1>💻 電腦課互動學習站</h1><p>選擇一個學習任務，動手操作、探索科技，開啟今天的學習冒險！</p></header>
-<main class="wrap"><div class="toolbar"><div class="filters" aria-label="課程分類" id="filters"></div><label class="sr" for="search">搜尋課程</label><input id="search" type="search" placeholder="🔎 搜尋課程名稱…"></div><div id="grid" class="grid"></div><p class="empty" id="empty" hidden>沒有找到符合的課程，試試其他關鍵字。</p></main><footer>電腦課互動學習站 · 探索 × 創作 × 學習</footer>
-<script>
-// ===== 課程設定區：新增或修改下方資料即可 =====
-// url 可填同一儲存庫內的檔名，例如 './keyboard.html'，也可填完整 https 網址。
-// 未確認的網址保留空字串，卡片會顯示「尚未設定連結」。
-const courses = [
-  { title: 'Scratch Cat 冒險', category: '程式設計', icon: '🐱', bg: '#fff1d6', desc: '和 Scratch 貓咪一起探索程式設計的世界。', url: './Scratch%20Cat%20%E5%86%92%E9%9A%AA.html' },
-  { title: 'Scratch 積木分類大對決', category: '程式設計', icon: '🧩', bg: '#eee5ff', desc: '認識不同類別的積木，挑戰分類任務。', url: '' },
-  { title: '英文打字練習', category: '鍵盤練習', icon: '⌨️', bg: '#dff2ff', desc: '熟悉英文字母位置，練習正確打字。', url: '' },
-  { title: '注音打字練習', category: '鍵盤練習', icon: 'ㄅ', bg: '#e0f5e8', desc: '認識注音鍵盤，完成打字挑戰。', url: '' },
-  { title: '特殊按鍵大挑戰', category: '鍵盤練習', icon: '🎹', bg: '#ffebed', desc: '認識 Windows 常用特殊按鍵與功能。', url: '' },
-  { title: '魔法檔案圖書館', category: '電腦操作', icon: '📁', bg: '#fff0c9', desc: '學習檔案、資料夾與整理技巧。', url: '' },
-  { title: '小畫家創作室', category: '電腦操作', icon: '🎨', bg: '#e4f4f5', desc: '運用繪圖工具，發揮自己的創意。', url: '' },
-  { title: '網路安全小偵探', category: '數位素養', icon: '🔍', bg: '#e8eaff', desc: '辨識網路風險，建立安全上網的好習慣。', url: '' }
-];
-// ===== 課程設定區結束 =====
-let active='全部';const filters=document.getElementById('filters'),grid=document.getElementById('grid'),search=document.getElementById('search'),empty=document.getElementById('empty');
-function drawFilters(){filters.replaceChildren();for(const cat of ['全部',...new Set(courses.map(c=>c.category))]){const b=document.createElement('button');b.type='button';b.textContent=cat;b.setAttribute('aria-pressed',String(cat===active));b.addEventListener('click',()=>{active=cat;drawFilters();render();});filters.append(b);}}
-function node(tag,cls,txt){const el=document.createElement(tag);el.className=cls;if(txt!==undefined)el.textContent=txt;return el;}
-function render(){const q=search.value.trim().toLowerCase();const shown=courses.filter(c=>(active==='全部'||c.category===active)&&[c.title,c.category,c.desc].join(' ').toLowerCase().includes(q));grid.replaceChildren();empty.hidden=shown.length!==0;for(const c of shown){const article=node('article','card');const banner=node('div','banner',c.icon);banner.style.setProperty('--bg',c.bg);banner.setAttribute('aria-hidden','true');const content=node('div','content');content.append(node('div','tag',c.category),node('h2','',c.title),node('p','desc',c.desc));if(c.url){const a=node('a','go','開始學習 →');a.href=c.url;a.setAttribute('aria-label','開始學習：'+c.title);content.append(a);}else{content.append(node('span','pending','尚未設定連結'));}article.append(banner,content);grid.append(article);}}
-search.addEventListener('input',render);drawFilters();render();
+<!doctype html><html lang="zh-Hant"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><title>電腦課互動學習站</title><style>body{margin:0;background:#f4f2fc;color:#30265a;font-family:system-ui,sans-serif;display:grid;place-items:center;min-height:100vh;padding:20px;box-sizing:border-box}.card{background:white;border-radius:24px;box-shadow:0 12px 40px #46338018;padding:40px 24px;text-align:center;max-width:550px}h1{font-size:clamp(24px,5vw,38px)}a{display:inline-block;text-decoration:none;background:#654db7;color:white;border-radius:12px;padding:13px 23px;font-weight:bold}p{line-height:1.7}</style></head><body><main class="card"><div style="font-size:55px">💻</div><h1>電腦課互動學習站</h1><p id="status">歡迎來到新版學習站！</p><a id="go" hidden>進入學習站 →</a></main><script>
+// 請將下方空字串改為 Google Apps Script 部署完成的 /exec 網址。
+const APP_URL = 'https://script.google.com/macros/s/AKfycbz0KTRhXeN9zRcSCgPiC1sDyDvuURWUyK45viuSQB1V0Y2ROe28aIgxgdADLYdrRZdE/exec';
+if(/^https:\/\/script\.google\.com\/(?:a\/macros\/[^/]+\/|macros\/)s\/[^/?#]+\/exec$/.test(APP_URL)){const a=document.getElementById('go');a.href=APP_URL;a.hidden=false;document.getElementById('status').textContent='正在前往新版學習站…';location.replace(APP_URL);}else{document.getElementById('status').textContent='尚未設定新版學習站網址，請由管理者修改 APP_URL。';}
 </script></body></html>
