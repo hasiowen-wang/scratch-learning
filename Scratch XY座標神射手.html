@@ -1,0 +1,918 @@
+<!DOCTYPE html>
+<html lang="zh-TW">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>XY 座標神射手 - 數學象限互動遊戲</title>
+  <script src="https://cdn.tailwindcss.com"></script>
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=Fredoka:wght@500;600;700&family=Noto+Sans+TC:wght@500;700;900&display=swap" rel="stylesheet">
+  
+  <style>
+    body {
+      font-family: 'Fredoka', 'Noto Sans TC', sans-serif;
+      user-select: none;
+      -webkit-user-select: none;
+      touch-action: manipulation;
+    }
+    
+    /* 木板材質質感 */
+    .wood-board {
+      background: linear-gradient(135deg, #d49a43 0%, #b87c2b 50%, #9e6417 100%);
+      box-shadow: inset 0 3px 6px rgba(255,255,255,0.3), 
+                  inset 0 -5px 12px rgba(0,0,0,0.35), 
+                  0 8px 16px rgba(0,0,0,0.25);
+      position: relative;
+      border: 4px solid #75440c;
+    }
+    
+    .wood-grain {
+      background-image: repeating-linear-gradient(
+        0deg,
+        rgba(0, 0, 0, 0.03) 0px,
+        rgba(0, 0, 0, 0.03) 3px,
+        transparent 3px,
+        transparent 9px
+      );
+    }
+
+    /* Scratch 風格藍色積木 */
+    .scratch-block {
+      background: #4C97FF;
+      border: 2px solid #3373CC;
+      border-radius: 12px;
+      box-shadow: inset 0 2px 0 rgba(255, 255, 255, 0.4), 0 4px 6px rgba(0, 0, 0, 0.15);
+    }
+    
+    .scratch-input {
+      background: #ffffff;
+      color: #333333;
+      border-radius: 9999px;
+      padding: 2px 14px;
+      font-weight: 800;
+      border: 2px solid rgba(0,0,0,0.15);
+      box-shadow: inset 0 2px 4px rgba(0,0,0,0.15);
+    }
+
+    /* 準心自訂鼠標 */
+    .crosshair-cursor {
+      cursor: crosshair;
+    }
+
+    /* 射擊靶心脈動效果 */
+    @keyframes pulse-ring {
+      0% { transform: scale(0.95); opacity: 0.9; }
+      50% { transform: scale(1.08); opacity: 1; }
+      100% { transform: scale(0.95); opacity: 0.9; }
+    }
+    .pulse-origin {
+      animation: pulse-ring 2.2s infinite ease-in-out;
+    }
+
+    /* 彈孔與箭矢動畫 */
+    @keyframes hit-shake {
+      0% { transform: translate(0, 0) scale(1); }
+      20% { transform: translate(-4px, 4px) scale(0.98); }
+      40% { transform: translate(4px, -3px) scale(1.02); }
+      60% { transform: translate(-3px, -2px) scale(0.99); }
+      100% { transform: translate(0, 0) scale(1); }
+    }
+    .hit-animate {
+      animation: hit-shake 0.35s ease-out;
+    }
+    
+    .fade-float {
+      animation: floatUp 1.2s cubic-bezier(0.18, 0.89, 0.32, 1.28) forwards;
+    }
+    @keyframes floatUp {
+      0% { opacity: 0; transform: translateY(0) scale(0.7); }
+      25% { opacity: 1; transform: translateY(-16px) scale(1.2); }
+      100% { opacity: 0; transform: translateY(-45px) scale(1); }
+    }
+  </style>
+</head>
+<body class="bg-gradient-to-b from-sky-300 via-sky-100 to-emerald-200 min-h-screen text-slate-800 flex flex-col items-center justify-between p-2 sm:p-4 overflow-x-hidden">
+
+  <header class="w-full max-w-5xl flex items-center justify-between gap-2 px-2 py-1 select-none">
+    <!-- 標題吊牌 (仿圖片左上角木牌) -->
+    <div class="flex items-center gap-3 bg-amber-800/90 text-amber-50 px-4 py-2 rounded-2xl border-4 border-amber-950 shadow-lg relative transform -rotate-1 hover:rotate-0 transition">
+      <div class="w-8 h-8 rounded-full bg-red-600 border-2 border-white flex items-center justify-center text-white font-black text-xs shadow-inner">
+        🎯
+      </div>
+      <div>
+        <h1 class="text-xl sm:text-2xl font-black tracking-wider text-amber-100 flex items-center gap-1">
+          <span class="text-yellow-300 drop-shadow">X</span><span class="text-pink-300 drop-shadow">Y</span> 座標神射手
+        </h1>
+        <p class="text-[10px] sm:text-xs text-amber-200 font-semibold">瞄準木板與正中心 X 靶心作答</p>
+      </div>
+    </div>
+
+    <!-- 題數與控制按鈕 -->
+    <div class="flex items-center gap-2 sm:gap-4">
+      <!-- 90秒倒數計時器 -->
+      <div id="timer-box" class="bg-amber-900/90 text-yellow-300 px-3.5 py-1.5 rounded-full border-2 border-amber-600 font-black shadow flex items-center gap-1.5 text-sm sm:text-base animate-pulse">
+        <span class="text-base">⏳</span>
+        <span>剩餘:</span>
+        <span id="time-left" class="text-white text-lg sm:text-xl font-mono min-w-[32px] text-center">90</span>
+        <span class="text-xs text-amber-200">秒</span>
+      </div>
+
+      <div class="bg-white/85 backdrop-blur px-4 py-1.5 rounded-full border-2 border-amber-500 font-black text-slate-700 shadow flex items-center gap-1 text-sm sm:text-base">
+        <span>第</span>
+        <span id="question-number" class="text-amber-600 text-lg sm:text-xl">1</span>
+        <span>題</span>
+      </div>
+
+      <!-- 音效開關 -->
+      <button id="sound-btn" class="w-10 h-10 rounded-full bg-yellow-400 hover:bg-yellow-300 border-2 border-amber-600 shadow-md flex items-center justify-center text-amber-900 transition active:scale-95" title="音效開關">
+        <svg id="sound-icon-on" class="w-5 h-5 fill-current" viewBox="0 0 24 24"><path d="M14 3.23v2.06c2.89.86 5 3.54 5 6.71s-2.11 5.85-5 6.71v2.06c4.01-.91 7-4.49 7-8.77s-2.99-7.86-7-8.77zm-2.5-1.23l-5 5H2v10h4.5l5 5V2z"/></svg>
+        <svg id="sound-icon-off" class="w-5 h-5 fill-current hidden" viewBox="0 0 24 24"><path d="M16.5 12c0-1.77-1.02-3.29-2.5-4.03v2.21l2.45 2.45c.03-.2.05-.41.05-.63zm2.5 0c0 .94-.2 1.82-.54 2.64l1.51 1.51C20.63 14.91 21 13.5 21 12c0-4.28-2.99-7.86-7-8.77v2.06c2.89.86 5 3.54 5 6.71zM4.27 3L3 4.27 7.73 9H3v6h4l5 5v-6.73l4.25 4.25c-.67.52-1.42.93-2.25 1.18v2.06c1.38-.31 2.63-.95 3.69-1.81L19.73 21 21 19.73l-9-9L4.27 3zM12 4L9.91 6.09 12 8.18V4z"/></svg>
+      </button>
+
+      <!-- 說明按鈕 -->
+      <button id="help-btn" class="px-3.5 py-1.5 rounded-full bg-amber-500 hover:bg-amber-400 text-white font-black text-sm border-2 border-amber-700 shadow-md flex items-center gap-1 transition active:scale-95">
+        <span>❓</span> 說明
+      </button>
+    </div>
+  </header>
+
+  <main class="w-full max-w-5xl flex-1 flex flex-col md:flex-row items-center justify-center gap-4 py-2">
+    
+    <!-- 左側面板：小貓題目卡、對話框、射手白兔與計分木樁 -->
+    <section class="w-full md:w-5/12 flex flex-col items-center justify-between gap-3">
+      
+      <!-- Scratch 風格題目卡 -->
+      <div class="w-full bg-white/95 backdrop-blur-sm rounded-3xl p-4 sm:p-5 border-4 border-slate-300 shadow-xl relative">
+        <div class="text-slate-700 font-black text-base sm:text-lg mb-2 flex items-center justify-between">
+          <span>請問貓會在哪個區域呢？</span>
+          <span id="level-badge" class="text-xs bg-amber-100 text-amber-800 px-2.5 py-0.5 rounded-full border border-amber-300">一般象限題</span>
+        </div>
+
+        <!-- 積木展示區 -->
+        <div class="flex items-center gap-3 bg-slate-50 p-2 sm:p-3 rounded-2xl border-2 border-dashed border-slate-300">
+          <!-- 向量 Scratch 貓咪 SVG -->
+          <div class="w-14 h-14 shrink-0 relative animate-bounce" style="animation-duration: 2s;">
+            <svg viewBox="0 0 100 100" class="w-full h-full drop-shadow">
+              <!-- 耳朵 -->
+              <polygon points="20,40 10,12 40,25" fill="#F49A24" stroke="#4a2505" stroke-width="3" stroke-linejoin="round"/>
+              <polygon points="80,40 90,12 60,25" fill="#F49A24" stroke="#4a2505" stroke-width="3" stroke-linejoin="round"/>
+              <polygon points="22,35 16,18 36,25" fill="#FFE2B3"/>
+              <polygon points="78,35 84,18 64,25" fill="#FFE2B3"/>
+              <!-- 頭部 -->
+              <ellipse cx="50" cy="52" rx="38" ry="32" fill="#F49A24" stroke="#4a2505" stroke-width="3"/>
+              <!-- 白臉腮 -->
+              <path d="M 22 58 C 22 75, 78 75, 78 58 C 78 50, 68 45, 50 48 C 32 45, 22 50, 22 58 Z" fill="#FFFFFF"/>
+              <!-- 眼睛 -->
+              <ellipse cx="36" cy="46" rx="6.5" ry="9" fill="#FFFFFF" stroke="#4a2505" stroke-width="2.5"/>
+              <ellipse cx="64" cy="46" rx="6.5" ry="9" fill="#FFFFFF" stroke="#4a2505" stroke-width="2.5"/>
+              <circle cx="38" cy="46" r="4.5" fill="#1e293b"/>
+              <circle cx="62" cy="46" r="4.5" fill="#1e293b"/>
+              <circle cx="39" cy="44" r="1.5" fill="#FFFFFF"/>
+              <circle cx="63" cy="44" r="1.5" fill="#FFFFFF"/>
+              <!-- 鼻子嘴巴 -->
+              <polygon points="50,56 46,52 54,52" fill="#4a2505"/>
+              <path d="M 46 58 Q 50 63 54 58" fill="none" stroke="#4a2505" stroke-width="2.5" stroke-linecap="round"/>
+              <!-- 鬍鬚 -->
+              <line x1="12" y1="48" x2="26" y2="52" stroke="#4a2505" stroke-width="2.5" stroke-linecap="round"/>
+              <line x1="12" y1="58" x2="25" y2="58" stroke="#4a2505" stroke-width="2.5" stroke-linecap="round"/>
+              <line x1="88" y1="48" x2="74" y2="52" stroke="#4a2505" stroke-width="2.5" stroke-linecap="round"/>
+              <line x1="88" y1="58" x2="75" y2="58" stroke="#4a2505" stroke-width="2.5" stroke-linecap="round"/>
+            </svg>
+          </div>
+
+          <!-- Scratch 動作藍積木 -->
+          <div class="scratch-block flex-1 py-2 px-3 flex flex-wrap items-center justify-center gap-1.5 text-white font-black text-sm sm:text-base">
+            <span>定位到</span>
+            <span class="text-blue-100 text-xs sm:text-sm">x:</span>
+            <span id="target-x" class="scratch-input text-base sm:text-lg min-w-[54px] text-center">-30</span>
+            <span class="text-blue-100 text-xs sm:text-sm">y:</span>
+            <span id="target-y" class="scratch-input text-base sm:text-lg min-w-[54px] text-center">80</span>
+          </div>
+        </div>
+
+        <!-- 提示對話框 -->
+        <div class="mt-3 bg-amber-50 rounded-2xl p-2.5 border border-amber-200 flex items-center justify-between text-xs sm:text-sm text-amber-900 font-bold">
+          <div class="flex items-center gap-1.5">
+            <span class="text-base">🎯</span>
+            <span id="instruction-text">請瞄準右側木板或正中心 X (0,0) 射擊作答！</span>
+          </div>
+          <button id="peek-grid-btn" class="shrink-0 bg-blue-100 hover:bg-blue-200 text-blue-700 px-2 py-1 rounded-lg text-xs font-black transition">
+            輔助網格: 開
+          </button>
+        </div>
+      </div>
+
+      <!-- 下方角色與分數木牌區 -->
+      <div class="w-full flex items-end justify-between px-2 pt-1">
+        <!-- 兔子射手 SVG (手持瞄準棒或弓箭) -->
+        <div class="relative w-36 sm:w-44 h-36 sm:h-44 shrink-0 transition-transform duration-300 origin-bottom" id="rabbit-container">
+          <svg viewBox="0 0 160 160" class="w-full h-full filter drop-shadow-md">
+            <!-- 兔子長耳朵 -->
+            <ellipse cx="60" cy="35" rx="12" ry="32" fill="#FFFFFF" stroke="#64748b" stroke-width="3" transform="rotate(-15 60 35)"/>
+            <ellipse cx="60" cy="35" rx="6" ry="22" fill="#FBCFE8" transform="rotate(-15 60 35)"/>
+            <ellipse cx="95" cy="32" rx="12" ry="34" fill="#FFFFFF" stroke="#64748b" stroke-width="3" transform="rotate(18 95 32)"/>
+            <ellipse cx="95" cy="32" rx="6" ry="24" fill="#FBCFE8" transform="rotate(18 95 32)"/>
+            
+            <!-- 身體 -->
+            <ellipse cx="78" cy="115" rx="36" ry="34" fill="#FFFFFF" stroke="#64748b" stroke-width="3"/>
+            <ellipse cx="78" cy="120" rx="22" ry="20" fill="#FDE2E4"/>
+            <!-- 腳 -->
+            <ellipse cx="56" cy="146" rx="14" ry="8" fill="#FFFFFF" stroke="#64748b" stroke-width="3"/>
+            <ellipse cx="100" cy="146" rx="14" ry="8" fill="#FFFFFF" stroke="#64748b" stroke-width="3"/>
+
+            <!-- 頭部 -->
+            <circle cx="78" cy="80" r="32" fill="#FFFFFF" stroke="#64748b" stroke-width="3"/>
+            <ellipse cx="62" cy="74" rx="7" ry="9" fill="#1e293b"/>
+            <ellipse cx="94" cy="74" rx="7" ry="9" fill="#1e293b"/>
+            <circle cx="60" cy="71" r="2.5" fill="#FFFFFF"/>
+            <circle cx="92" cy="71" r="2.5" fill="#FFFFFF"/>
+            <ellipse cx="78" cy="85" rx="4.5" ry="3.5" fill="#F472B6"/>
+            <!-- 害羞腮紅 -->
+            <circle cx="53" cy="84" r="6" fill="#FBCFE8" opacity="0.8"/>
+            <circle cx="103" cy="84" r="6" fill="#FBCFE8" opacity="0.8"/>
+            <!-- 呆萌嘴巴 -->
+            <ellipse cx="78" cy="94" rx="4" ry="5" fill="#64748b"/>
+
+            <!-- 指示棒 / 弓箭手手臂 -->
+            <g id="rabbit-arm" class="transition-transform duration-150 origin-[105px_105px]">
+              <path d="M 102 105 L 142 65" stroke="#CBD5E1" stroke-width="8" stroke-linecap="round"/>
+              <!-- 指示教鞭頂端紅色橡皮 -->
+              <circle cx="144" cy="63" r="5" fill="#EF4444"/>
+              <ellipse cx="104" cy="106" rx="8" ry="8" fill="#FFFFFF" stroke="#64748b" stroke-width="2.5"/>
+            </g>
+          </svg>
+        </div>
+
+        <!-- 仿圖分數木板 (含彈孔) -->
+        <div class="relative bg-amber-700 border-4 border-amber-950 rounded-2xl p-3 sm:p-4 text-center shadow-2xl w-32 sm:w-40 transform rotate-2">
+          <!-- 木板固定釘子 -->
+          <div class="w-3 h-3 rounded-full bg-slate-800 border border-slate-500 absolute top-2 left-2 shadow"></div>
+          <div class="w-3 h-3 rounded-full bg-slate-800 border border-slate-500 absolute top-2 right-2 shadow"></div>
+          
+          <div class="text-amber-200 font-black tracking-wider text-sm sm:text-base mb-1">
+            分 數：
+          </div>
+          <div id="score-display" class="text-3xl sm:text-4xl font-black text-white drop-shadow-[0_2px_4px_rgba(0,0,0,0.6)]">
+            0
+          </div>
+          
+          <!-- 連擊獎勵標籤 -->
+          <div id="combo-display" class="text-[11px] font-black text-yellow-300 mt-1 h-4 transition-opacity">
+            連對: 0
+          </div>
+
+          <!-- 木樁上的彈孔裝飾 -->
+          <div class="absolute bottom-2 left-3 w-3 h-3 rounded-full bg-slate-900 border border-slate-700 opacity-90 shadow-inner"></div>
+          <div class="absolute bottom-4 right-4 w-2.5 h-2.5 rounded-full bg-slate-900 border border-slate-700 opacity-90 shadow-inner"></div>
+          <div class="absolute bottom-1 right-8 w-2 h-2 rounded-full bg-slate-900 border border-slate-700 opacity-80 shadow-inner"></div>
+        </div>
+      </div>
+    </section>
+
+    <!-- 右側面板：4塊木板靶 + 正中心 X (0,0) 原點靶心 -->
+    <section class="w-full md:w-7/12 flex flex-col items-center justify-center p-1 sm:p-2 select-none relative">
+      
+      <!-- 整個靶板容器 -->
+      <div id="target-arena" class="relative w-full aspect-square max-w-[440px] sm:max-w-[480px] rounded-3xl p-3 bg-amber-950/20 backdrop-blur-sm border-4 border-amber-900/60 shadow-2xl flex items-center justify-center crosshair-cursor overflow-hidden">
+        
+        <!-- 背景格線系統 (可開關輔助) -->
+        <div id="grid-helper" class="absolute inset-4 pointer-events-none transition-opacity duration-300 opacity-70 z-0">
+          <div class="w-full h-full border border-sky-400/30 grid grid-cols-6 grid-rows-6">
+            <div class="border-b border-r border-sky-400/20"></div>
+            <div class="border-b border-r border-sky-400/20"></div>
+            <div class="border-b border-r border-sky-400/20"></div>
+            <div class="border-b border-r border-sky-400/20"></div>
+            <div class="border-b border-r border-sky-400/20"></div>
+            <div class="border-b border-sky-400/20"></div>
+            <div class="border-b border-r border-sky-400/20"></div>
+            <div class="border-b border-r border-sky-400/20"></div>
+            <div class="border-b border-r border-sky-400/20"></div>
+            <div class="border-b border-r border-sky-400/20"></div>
+            <div class="border-b border-r border-sky-400/20"></div>
+            <div class="border-b border-sky-400/20"></div>
+            <div class="border-b border-r border-sky-400/20"></div>
+            <div class="border-b border-r border-sky-400/20"></div>
+            <div class="border-b border-r border-sky-400/20"></div>
+            <div class="border-b border-r border-sky-400/20"></div>
+            <div class="border-b border-r border-sky-400/20"></div>
+            <div class="border-b border-sky-400/20"></div>
+          </div>
+        </div>
+
+        <!-- 4 塊四象限木板靶 (Grid 佈局) -->
+        <div class="w-full h-full grid grid-cols-2 grid-rows-2 gap-3 relative z-10">
+          
+          <!-- 第二象限 II ( -, + ) 左上角 -->
+          <div data-quadrant="2" class="wood-board wood-grain rounded-2xl flex flex-col items-center justify-center p-3 cursor-pointer group hover:brightness-105 active:scale-[0.98] transition">
+            <span class="text-4xl sm:text-6xl font-black text-amber-950/80 drop-shadow-sm font-serif">II</span>
+            <span class="text-lg sm:text-2xl font-black text-amber-900/80 mt-1 font-mono tracking-widest">( - , + )</span>
+            <div class="absolute top-2 left-2 text-[10px] font-bold text-amber-950/60 bg-amber-200/50 px-2 py-0.5 rounded">第二象限</div>
+            <!-- 裝飾木紋劃痕 -->
+            <div class="w-12 h-1 bg-amber-950/15 rounded-full absolute bottom-4 left-4"></div>
+            <div class="w-8 h-1 bg-amber-950/15 rounded-full absolute top-8 right-6"></div>
+          </div>
+
+          <!-- 第一象限 I ( +, + ) 右上角 -->
+          <div data-quadrant="1" class="wood-board wood-grain rounded-2xl flex flex-col items-center justify-center p-3 cursor-pointer group hover:brightness-105 active:scale-[0.98] transition">
+            <span class="text-4xl sm:text-6xl font-black text-amber-950/80 drop-shadow-sm font-serif">I</span>
+            <span class="text-lg sm:text-2xl font-black text-amber-900/80 mt-1 font-mono tracking-widest">( + , + )</span>
+            <div class="absolute top-2 right-2 text-[10px] font-bold text-amber-950/60 bg-amber-200/50 px-2 py-0.5 rounded">第一象限</div>
+            <!-- 裝飾木紋劃痕 -->
+            <div class="w-14 h-1 bg-amber-950/15 rounded-full absolute bottom-6 right-5"></div>
+            <div class="w-6 h-1 bg-amber-950/15 rounded-full absolute top-10 left-4"></div>
+          </div>
+
+          <!-- 第三象限 III ( -, - ) 左下角 -->
+          <div data-quadrant="3" class="wood-board wood-grain rounded-2xl flex flex-col items-center justify-center p-3 cursor-pointer group hover:brightness-105 active:scale-[0.98] transition">
+            <span class="text-4xl sm:text-6xl font-black text-amber-950/80 drop-shadow-sm font-serif">III</span>
+            <span class="text-lg sm:text-2xl font-black text-amber-900/80 mt-1 font-mono tracking-widest">( - , - )</span>
+            <div class="absolute bottom-2 left-2 text-[10px] font-bold text-amber-950/60 bg-amber-200/50 px-2 py-0.5 rounded">第三象限</div>
+            <!-- 裝飾木紋劃痕 -->
+            <div class="w-10 h-1 bg-amber-950/15 rounded-full absolute top-4 left-6"></div>
+            <div class="w-16 h-1 bg-amber-950/15 rounded-full absolute bottom-5 right-4"></div>
+          </div>
+
+          <!-- 第四象限 IV ( +, - ) 右下角 -->
+          <div data-quadrant="4" class="wood-board wood-grain rounded-2xl flex flex-col items-center justify-center p-3 cursor-pointer group hover:brightness-105 active:scale-[0.98] transition">
+            <span class="text-4xl sm:text-6xl font-black text-amber-950/80 drop-shadow-sm font-serif">IV</span>
+            <span class="text-lg sm:text-2xl font-black text-amber-900/80 mt-1 font-mono tracking-widest">( + , - )</span>
+            <div class="absolute bottom-2 right-2 text-[10px] font-bold text-amber-950/60 bg-amber-200/50 px-2 py-0.5 rounded">第四象限</div>
+            <!-- 裝飾木紋劃痕 -->
+            <div class="w-12 h-1 bg-amber-950/15 rounded-full absolute top-6 right-5"></div>
+            <div class="w-8 h-1 bg-amber-950/15 rounded-full absolute bottom-4 left-5"></div>
+          </div>
+
+        </div>
+
+        <!-- X 軸與 Y 軸 座標軸線條 (不顯示文字範圍) -->
+        <div class="absolute inset-0 pointer-events-none z-20 flex items-center justify-center">
+          <!-- X 軸 (水平) -->
+          <div class="absolute w-[92%] h-1 bg-red-600/60 shadow-sm rounded-full"></div>
+          <!-- Y 軸 (垂直) -->
+          <div class="absolute h-[92%] w-1 bg-blue-600/60 shadow-sm rounded-full"></div>
+        </div>
+
+        <!-- 正中心：X 靶心 (不顯示 (0,0) 文字，純粹醒目 X 靶心) -->
+        <div id="origin-target" data-quadrant="0" class="absolute z-30 w-16 h-16 sm:w-20 sm:h-20 rounded-full bg-gradient-to-br from-amber-100 via-amber-200 to-amber-400 border-4 border-red-600 shadow-2xl flex items-center justify-center cursor-pointer pulse-origin hover:scale-110 active:scale-95 transition-transform" title="正中心 X">
+          <!-- 雙層同心圓環 -->
+          <div class="absolute inset-1 rounded-full border-2 border-dashed border-red-500/70 pointer-events-none"></div>
+          <div class="w-9 h-9 sm:w-11 sm:h-11 rounded-full bg-red-600 text-white font-black flex items-center justify-center text-lg sm:text-xl shadow-inner select-none">
+            X
+          </div>
+        </div>
+
+        <!-- 移動十字準心瞄準器 (跟隨鼠標/點擊) -->
+        <div id="crosshair" class="absolute pointer-events-none z-40 w-12 h-12 -translate-x-1/2 -translate-y-1/2 transition-opacity duration-200 opacity-90 hidden">
+          <div class="relative w-full h-full flex items-center justify-center">
+            <div class="w-full h-full rounded-full border-2 border-red-600 animate-spin" style="animation-duration: 8s;"></div>
+            <div class="absolute w-2 h-2 rounded-full bg-red-600"></div>
+            <div class="absolute w-full h-0.5 bg-red-600"></div>
+            <div class="absolute h-full w-0.5 bg-red-600"></div>
+          </div>
+        </div>
+
+        <!-- 彈孔與粒子容器 -->
+        <div id="impact-container" class="absolute inset-0 pointer-events-none z-50"></div>
+
+      </div>
+
+      <!-- 下方即時作答提示與模式說明 -->
+      <div class="mt-2 text-center text-xs sm:text-sm font-bold text-slate-700 bg-white/70 px-4 py-1.5 rounded-full border border-slate-300 shadow-sm flex items-center gap-2">
+        <span class="text-red-500">🎯</span>
+        <span>點擊木板或中心 X 作答！當 X=0 且 Y=0 時請射擊正中心！</span>
+      </div>
+    </section>
+
+  </main>
+
+  <!-- 說明彈窗 Modal -->
+  <div id="help-modal" class="fixed inset-0 bg-slate-900/60 backdrop-blur-sm z-50 flex items-center justify-center p-4 hidden">
+    <div class="bg-white rounded-3xl max-w-lg w-full p-6 border-4 border-amber-500 shadow-2xl relative">
+      <button id="close-help-btn" class="absolute top-4 right-4 w-9 h-9 rounded-full bg-slate-200 hover:bg-slate-300 text-slate-700 font-black flex items-center justify-center text-lg transition">
+        ✕
+      </button>
+
+      <div class="flex items-center gap-3 mb-4">
+        <div class="w-10 h-10 rounded-2xl bg-amber-500 text-white flex items-center justify-center text-xl font-black">
+          📖
+        </div>
+        <h2 class="text-xl font-black text-slate-800">XY 座標與象限口訣</h2>
+      </div>
+
+      <div class="space-y-3 text-sm text-slate-600 leading-relaxed">
+        <div class="p-3 bg-amber-50 rounded-2xl border border-amber-200">
+          <p class="font-bold text-amber-900 mb-1">🌟 象限判斷口訣（逆時針方向）：</p>
+          <ul class="grid grid-cols-2 gap-2 text-xs font-bold text-slate-700 mt-2">
+            <li class="bg-white p-2 rounded-xl border border-amber-200">右上：第一象限 <b>(+, +)</b><br><span class="text-slate-400">X正，Y正</span></li>
+            <li class="bg-white p-2 rounded-xl border border-amber-200">左上：第二象限 <b>(-, +)</b><br><span class="text-slate-400">X負，Y正</span></li>
+            <li class="bg-white p-2 rounded-xl border border-amber-200">左下：第三象限 <b>(-, -)</b><br><span class="text-slate-400">X負，Y負</span></li>
+            <li class="bg-white p-2 rounded-xl border border-amber-200">右下：第四象限 <b>(+, -)</b><br><span class="text-slate-400">X正，Y負</span></li>
+          </ul>
+        </div>
+
+        <div class="p-3 bg-blue-50 rounded-2xl border border-blue-200 text-xs">
+          <p class="font-bold text-blue-900 mb-1">📏 Scratch 經典座標邊界：</p>
+          <p class="text-blue-800"><b>X 軸</b>：左邊極限為 <code class="bg-white px-1 py-0.5 rounded font-mono font-bold">-240</code>，右邊極限為 <code class="bg-white px-1 py-0.5 rounded font-mono font-bold">+240</code>。<br>
+          <b>Y 軸</b>：下方極限為 <code class="bg-white px-1 py-0.5 rounded font-mono font-bold">-180</code>，上方極限為 <code class="bg-white px-1 py-0.5 rounded font-mono font-bold">+180</code>。</p>
+        </div>
+
+        <div class="p-3 bg-red-50 rounded-2xl border border-red-200 text-xs">
+          <p class="font-bold text-red-900 mb-1">🎯 特殊位置（正中心原點）：</p>
+          <p class="text-red-700">當題目為 <code class="bg-white px-1.5 py-0.5 rounded font-mono font-bold text-red-600">x: 0, y: 0</code> 時，貓咪剛好在座標的正中心，請直接點擊正中間標有 <b>X (0, 0)</b> 的金黃色靶心！限時 <b>90 秒</b> 內儘可能拿高分！</p>
+        </div>
+      </div>
+
+      <button id="got-it-btn" class="mt-5 w-full py-3 bg-amber-500 hover:bg-amber-600 text-white font-black rounded-2xl shadow-lg transition active:scale-98">
+        我懂了，開始挑戰！
+      </button>
+    </div>
+  </div>
+
+  <!-- 結算成績彈窗 Modal -->
+  <div id="gameover-modal" class="fixed inset-0 bg-slate-900/60 backdrop-blur-sm z-50 flex items-center justify-center p-4 hidden">
+    <div class="bg-white rounded-3xl max-w-sm w-full p-6 border-4 border-yellow-500 shadow-2xl text-center">
+      <div class="text-5xl mb-2">🏆</div>
+      <h3 class="text-2xl font-black text-slate-800">神射手挑戰完成！</h3>
+      <p class="text-slate-500 text-sm mt-1">你的數學座標反應非常敏捷！</p>
+
+      <div class="my-5 bg-amber-50 rounded-2xl p-4 border border-amber-200">
+        <div class="text-xs text-amber-700 font-bold">最終獲得分數</div>
+        <div id="final-score" class="text-4xl font-black text-amber-600 mt-1">100</div>
+        <div id="final-accuracy" class="text-xs text-slate-600 mt-2 font-bold">正確率：100%</div>
+      </div>
+
+      <button id="restart-btn" class="w-full py-3 bg-gradient-to-r from-amber-500 to-yellow-500 hover:from-amber-600 hover:to-yellow-600 text-white font-black rounded-2xl shadow-lg transition active:scale-98">
+        再來一局 🎯
+      </button>
+    </div>
+  </div>
+
+  <!-- 自訂提示浮動訊息條 (取代 alert) -->
+  <div id="toast-message" class="fixed top-5 left-1/2 -translate-x-1/2 bg-slate-900/90 text-white px-5 py-2.5 rounded-full text-sm font-bold shadow-xl pointer-events-none transition-all duration-300 opacity-0 -translate-y-4 z-50 flex items-center gap-2">
+    <span id="toast-icon">✨</span>
+    <span id="toast-text">訊息提示</span>
+  </div>
+
+  <script>
+    /* Web Audio API 音效引擎 (免外部音訊連結，完全自給自足) */
+    class SoundEngine {
+      constructor() {
+        this.ctx = null;
+        this.enabled = true;
+      }
+      
+      init() {
+        if (!this.ctx) {
+          const AudioContext = window.AudioContext || window.webkitAudioContext;
+          this.ctx = new AudioContext();
+        }
+        if (this.ctx && this.ctx.state === 'suspended') {
+          this.ctx.resume();
+        }
+      }
+
+      playShoot() {
+        if (!this.enabled) return;
+        this.init();
+        const ctx = this.ctx;
+        const now = ctx.currentTime;
+        
+        const osc = ctx.createOscillator();
+        const gain = ctx.createGain();
+        
+        osc.type = 'triangle';
+        osc.frequency.setValueAtTime(600, now);
+        osc.frequency.exponentialRampToValueAtTime(120, now + 0.15);
+        
+        gain.gain.setValueAtTime(0.3, now);
+        gain.gain.exponentialRampToValueAtTime(0.01, now + 0.15);
+        
+        osc.connect(gain);
+        gain.connect(ctx.destination);
+        
+        osc.start(now);
+        osc.stop(now + 0.16);
+      }
+
+      playWoodHit() {
+        if (!this.enabled) return;
+        this.init();
+        const ctx = this.ctx;
+        const now = ctx.currentTime;
+
+        // 擊中木板的清脆重音
+        const osc = ctx.createOscillator();
+        const gain = ctx.createGain();
+
+        osc.type = 'sine';
+        osc.frequency.setValueAtTime(220, now);
+        osc.frequency.exponentialRampToValueAtTime(40, now + 0.12);
+
+        gain.gain.setValueAtTime(0.5, now);
+        gain.gain.exponentialRampToValueAtTime(0.01, now + 0.12);
+
+        osc.connect(gain);
+        gain.connect(ctx.destination);
+
+        osc.start(now);
+        osc.stop(now + 0.13);
+      }
+
+      playSuccess() {
+        if (!this.enabled) return;
+        this.init();
+        const ctx = this.ctx;
+        const now = ctx.currentTime;
+
+        // 雙音清脆金幣升級音效
+        [523.25, 659.25, 783.99].forEach((freq, idx) => {
+          const osc = ctx.createOscillator();
+          const gain = ctx.createGain();
+          
+          osc.type = 'sine';
+          osc.frequency.setValueAtTime(freq, now + idx * 0.08);
+          
+          gain.gain.setValueAtTime(0.25, now + idx * 0.08);
+          gain.gain.exponentialRampToValueAtTime(0.001, now + idx * 0.08 + 0.25);
+          
+          osc.connect(gain);
+          gain.connect(ctx.destination);
+          
+          osc.start(now + idx * 0.08);
+          osc.stop(now + idx * 0.08 + 0.26);
+        });
+      }
+
+      playError() {
+        if (!this.enabled) return;
+        this.init();
+        const ctx = this.ctx;
+        const now = ctx.currentTime;
+
+        // 低沉錯誤沉悶音
+        const osc = ctx.createOscillator();
+        const gain = ctx.createGain();
+
+        osc.type = 'sawtooth';
+        osc.frequency.setValueAtTime(150, now);
+        osc.frequency.linearRampToValueAtTime(90, now + 0.25);
+
+        gain.gain.setValueAtTime(0.25, now);
+        gain.gain.exponentialRampToValueAtTime(0.01, now + 0.25);
+
+        osc.connect(gain);
+        gain.connect(ctx.destination);
+
+        osc.start(now);
+        osc.stop(now + 0.26);
+      }
+    }
+
+    const sound = new SoundEngine();
+
+    // 遊戲狀態 (限時 90 秒，X: -240~240, Y: -180~180)
+    const gameState = {
+      round: 1,
+      totalAnswered: 0,
+      score: 0,
+      combo: 0,
+      correctCount: 0,
+      currentX: -30,
+      currentY: 80,
+      targetQuadrant: 2, // 1, 2, 3, 4, 0 (0 為原點)
+      isAnswering: false,
+      gridVisible: true,
+      timeLeft: 90,
+      timerInterval: null,
+      isGameOver: false
+    };
+
+    // DOM 元素引用
+    const qNumEl = document.getElementById('question-number');
+    const timeLeftEl = document.getElementById('time-left');
+    const timerBoxEl = document.getElementById('timer-box');
+    const targetXEl = document.getElementById('target-x');
+    const targetYEl = document.getElementById('target-y');
+    const scoreDisplay = document.getElementById('score-display');
+    const comboDisplay = document.getElementById('combo-display');
+    const rabbitArm = document.getElementById('rabbit-arm');
+    const rabbitContainer = document.getElementById('rabbit-container');
+    const targetArena = document.getElementById('target-arena');
+    const crosshair = document.getElementById('crosshair');
+    const impactContainer = document.getElementById('impact-container');
+    const gridHelper = document.getElementById('grid-helper');
+    const peekGridBtn = document.getElementById('peek-grid-btn');
+    const levelBadge = document.getElementById('level-badge');
+    const soundBtn = document.getElementById('sound-btn');
+    const soundIconOn = document.getElementById('sound-icon-on');
+    const soundIconOff = document.getElementById('sound-icon-off');
+    const helpBtn = document.getElementById('help-btn');
+    const helpModal = document.getElementById('help-modal');
+    const closeHelpBtn = document.getElementById('close-help-btn');
+    const gotItBtn = document.getElementById('got-it-btn');
+    const gameoverModal = document.getElementById('gameover-modal');
+    const restartBtn = document.getElementById('restart-btn');
+    const finalScore = document.getElementById('final-score');
+    const finalAccuracy = document.getElementById('final-accuracy');
+    const instructionText = document.getElementById('instruction-text');
+
+    function showToast(text, icon = "🎯") {
+      const toast = document.getElementById('toast-message');
+      document.getElementById('toast-icon').textContent = icon;
+      document.getElementById('toast-text').textContent = text;
+      
+      toast.classList.remove('opacity-0', '-translate-y-4');
+      toast.classList.add('opacity-100', 'translate-y-0');
+      
+      clearTimeout(window.toastTimer);
+      window.toastTimer = setTimeout(() => {
+        toast.classList.remove('opacity-100', 'translate-y-0');
+        toast.classList.add('opacity-0', '-translate-y-4');
+      }, 2000);
+    }
+
+    // 計算特定座標應該屬於哪個象限或原點
+    function calculateCorrectQuadrant(x, y) {
+      if (x === 0 && y === 0) return 0; // 原點
+      if (x > 0 && y > 0) return 1;     // 第一象限
+      if (x < 0 && y > 0) return 2;     // 第二象限
+      if (x < 0 && y < 0) return 3;     // 第三象限
+      if (x > 0 && y < 0) return 4;     // 第四象限
+      
+      // 如果剛好在軸線上 (例如 x=0 或 y=0 但不是原點)，指派鄰近象限或特別題
+      if (x === 0) return y > 0 ? 1 : 4; 
+      if (y === 0) return x > 0 ? 1 : 2;
+      return 1;
+    }
+
+    function generateQuestion() {
+      if (gameState.isGameOver) return;
+      gameState.isAnswering = false;
+      qNumEl.textContent = gameState.round;
+
+      let x, y;
+      // 每 4~5 題或隨機 20% 機率出現正中心原點題 (x=0, y=0)
+      const isOriginQuestion = (gameState.round % 5 === 0 || Math.random() < 0.18);
+
+      if (isOriginQuestion) {
+        x = 0;
+        y = 0;
+        levelBadge.textContent = "⭐ 原點特別題！";
+        levelBadge.className = "text-xs bg-red-100 text-red-800 px-2.5 py-0.5 rounded-full border border-red-300 font-black";
+        instructionText.textContent = "注意！貓咪正在正中心，快射擊中心 X 靶心！";
+      } else {
+        // 符合題目規定範圍：X 從左 -240 到右 240；Y 從下 -180 到上 180 (避免 0 造成模糊)
+        const signs = [
+          [-1, 1],  // II: ( -, + )
+          [1, 1],   // I:  ( +, + )
+          [-1, -1], // III:( -, - )
+          [1, -1]   // IV: ( +, - )
+        ];
+        const pick = signs[Math.floor(Math.random() * signs.length)];
+        
+        // X 範圍: 10 ~ 240
+        const absX = (Math.floor(Math.random() * 24) + 1) * 10;
+        // Y 範圍: 10 ~ 180
+        const absY = (Math.floor(Math.random() * 18) + 1) * 10;
+
+        x = pick[0] * absX;
+        y = pick[1] * absY;
+        
+        levelBadge.textContent = "象限射擊題";
+        levelBadge.className = "text-xs bg-amber-100 text-amber-800 px-2.5 py-0.5 rounded-full border border-amber-300 font-bold";
+        instructionText.textContent = "瞄準木板射擊作答！正中心為 X 靶心！";
+      }
+
+      gameState.currentX = x;
+      gameState.currentY = y;
+      gameState.targetQuadrant = calculateCorrectQuadrant(x, y);
+
+      // 動畫更新題目積木數字
+      targetXEl.textContent = x;
+      targetYEl.textContent = y;
+
+      // 兔子手臂復位
+      rabbitArm.style.transform = 'rotate(0deg)';
+    }
+
+    function startCountdown() {
+      clearInterval(gameState.timerInterval);
+      gameState.timeLeft = 90;
+      timeLeftEl.textContent = gameState.timeLeft;
+      timerBoxEl.classList.remove('bg-red-700', 'border-red-400');
+      timerBoxEl.classList.add('bg-amber-900/90', 'border-amber-600');
+
+      gameState.timerInterval = setInterval(() => {
+        if (gameState.isGameOver) {
+          clearInterval(gameState.timerInterval);
+          return;
+        }
+
+        gameState.timeLeft--;
+        timeLeftEl.textContent = gameState.timeLeft;
+
+        // 最後15秒警告變色
+        if (gameState.timeLeft <= 15) {
+          timerBoxEl.classList.remove('bg-amber-900/90', 'border-amber-600');
+          timerBoxEl.classList.add('bg-red-700', 'border-red-400');
+        }
+
+        if (gameState.timeLeft <= 0) {
+          clearInterval(gameState.timerInterval);
+          endGame();
+        }
+      }, 1000);
+    }
+
+    function createImpactEffects(clientX, clientY, isCorrect) {
+      const arenaRect = targetArena.getBoundingClientRect();
+      const relativeX = clientX - arenaRect.left;
+      const relativeY = clientY - arenaRect.top;
+
+      // 1. 產生彈孔
+      const bulletHole = document.createElement('div');
+      bulletHole.className = 'absolute w-6 h-6 -translate-x-1/2 -translate-y-1/2 rounded-full pointer-events-none z-40 flex items-center justify-center';
+      bulletHole.style.left = `${relativeX}px`;
+      bulletHole.style.top = `${relativeY}px`;
+      
+      bulletHole.innerHTML = `
+        <div class="w-4 h-4 rounded-full ${isCorrect ? 'bg-slate-900 border-2 border-amber-400' : 'bg-slate-950 border-2 border-red-700'} shadow-inner"></div>
+        <div class="absolute w-7 h-0.5 bg-black/40 rotate-45"></div>
+      `;
+      impactContainer.appendChild(bulletHole);
+
+      // 2. 漂浮加分 / 錯誤文字
+      const floatText = document.createElement('div');
+      floatText.className = `absolute -translate-x-1/2 -translate-y-1/2 font-black text-lg sm:text-xl pointer-events-none z-50 fade-float ${isCorrect ? 'text-yellow-300 drop-shadow-[0_2px_4px_rgba(0,0,0,0.8)]' : 'text-red-500'}`;
+      floatText.style.left = `${relativeX}px`;
+      floatText.style.top = `${relativeY - 10}px`;
+      floatText.textContent = isCorrect ? `+10 命中!` : `答錯囉!`;
+      impactContainer.appendChild(floatText);
+
+      // 兔子激動跳躍動畫
+      rabbitContainer.classList.add('hit-animate');
+      setTimeout(() => rabbitContainer.classList.remove('hit-animate'), 350);
+
+      // 3. 5秒後清理彈孔保持畫面適度整潔
+      setTimeout(() => {
+        if (bulletHole.parentNode) bulletHole.remove();
+        if (floatText.parentNode) floatText.remove();
+      }, 3000);
+    }
+
+    function handleAnswer(selectedQuadrant, e) {
+      if (gameState.isAnswering || gameState.isGameOver) return;
+      gameState.isAnswering = true;
+
+      // 音效啟動與發射聲
+      sound.playShoot();
+
+      // 計算兔子手臂轉動角度朝向射擊點
+      if (e) {
+        const clientX = e.clientX || (e.touches && e.touches[0].clientX);
+        const clientY = e.clientY || (e.touches && e.touches[0].clientY);
+        if (clientX && clientY) {
+          const rabbitRect = rabbitArm.getBoundingClientRect();
+          const angle = Math.atan2(clientY - rabbitRect.top, clientX - rabbitRect.left) * (180 / Math.PI);
+          rabbitArm.style.transform = `rotate(${angle + 40}deg)`;
+        }
+      }
+
+      const isCorrect = (selectedQuadrant === gameState.targetQuadrant);
+      gameState.totalAnswered++;
+
+      setTimeout(() => {
+        sound.playWoodHit();
+
+        const clickX = e.clientX || (e.touches ? e.touches[0].clientX : targetArena.getBoundingClientRect().left + 100);
+        const clickY = e.clientY || (e.touches ? e.touches[0].clientY : targetArena.getBoundingClientRect().top + 100);
+        createImpactEffects(clickX, clickY, isCorrect);
+
+        // 擊中木板抖動
+        if (e.currentTarget) {
+          e.currentTarget.classList.add('hit-animate');
+          setTimeout(() => e.currentTarget.classList.remove('hit-animate'), 350);
+        }
+
+        if (isCorrect) {
+          sound.playSuccess();
+          gameState.correctCount++;
+          gameState.combo++;
+          const comboBonus = gameState.combo > 1 ? (gameState.combo - 1) * 2 : 0;
+          gameState.score += (10 + comboBonus);
+          scoreDisplay.textContent = gameState.score;
+          comboDisplay.textContent = `連對: ${gameState.combo} 🔥`;
+          showToast(`太棒了！正確射中目標！+${10 + comboBonus}分`, "🎉");
+        } else {
+          sound.playError();
+          gameState.combo = 0;
+          comboDisplay.textContent = `連對: 0`;
+          
+          let correctName = "";
+          if (gameState.targetQuadrant === 0) correctName = "正中心原點 X (0,0)";
+          else if (gameState.targetQuadrant === 1) correctName = "第一象限 I (+,+)";
+          else if (gameState.targetQuadrant === 2) correctName = "第二象限 II (-,+)";
+          else if (gameState.targetQuadrant === 3) correctName = "第三象限 III (-,-)";
+          else if (gameState.targetQuadrant === 4) correctName = "第四象限 IV (+,-)";
+
+          showToast(`哎呀！答案應該是：${correctName}`, "💡");
+        }
+
+        // 進入下一題 (90秒內無限挑戰累計高分)
+        setTimeout(() => {
+          if (!gameState.isGameOver) {
+            gameState.round++;
+            generateQuestion();
+          }
+        }, 1100);
+
+      }, 180);
+    }
+
+    function endGame() {
+      gameState.isGameOver = true;
+      clearInterval(gameState.timerInterval);
+      finalScore.textContent = gameState.score;
+      const acc = gameState.totalAnswered > 0 ? Math.round((gameState.correctCount / gameState.totalAnswered) * 100) : 0;
+      finalAccuracy.textContent = `時間結束！共作答 ${gameState.totalAnswered} 題，答對 ${gameState.correctCount} 題 (正確率 ${acc}%)`;
+      gameoverModal.classList.remove('hidden');
+    }
+
+    function resetGame() {
+      gameState.round = 1;
+      gameState.totalAnswered = 0;
+      gameState.score = 0;
+      gameState.combo = 0;
+      gameState.correctCount = 0;
+      gameState.isGameOver = false;
+      scoreDisplay.textContent = "0";
+      comboDisplay.textContent = "連對: 0";
+      impactContainer.innerHTML = '';
+      gameoverModal.classList.add('hidden');
+      startCountdown();
+      generateQuestion();
+    }
+
+    // 綁定四象限木板點擊
+    document.querySelectorAll('[data-quadrant]').forEach(element => {
+      const q = parseInt(element.getAttribute('data-quadrant'), 10);
+      element.addEventListener('pointerdown', (e) => {
+        handleAnswer(q, e);
+      });
+    });
+
+    // 瞄準準心跟隨鼠標移動效果
+    targetArena.addEventListener('pointerenter', () => {
+      crosshair.classList.remove('hidden');
+    });
+    targetArena.addEventListener('pointerleave', () => {
+      crosshair.classList.add('hidden');
+    });
+    targetArena.addEventListener('pointermove', (e) => {
+      const rect = targetArena.getBoundingClientRect();
+      const x = e.clientX - rect.left;
+      const y = e.clientY - rect.top;
+      crosshair.style.left = `${x}px`;
+      crosshair.style.top = `${y}px`;
+    });
+
+    // 輔助網格開關
+    peekGridBtn.addEventListener('click', () => {
+      gameState.gridVisible = !gameState.gridVisible;
+      gridHelper.style.opacity = gameState.gridVisible ? '0.7' : '0';
+      peekGridBtn.textContent = `輔助網格: ${gameState.gridVisible ? '開' : '關'}`;
+      peekGridBtn.className = gameState.gridVisible 
+        ? "shrink-0 bg-blue-100 hover:bg-blue-200 text-blue-700 px-2 py-1 rounded-lg text-xs font-black transition"
+        : "shrink-0 bg-slate-200 hover:bg-slate-300 text-slate-600 px-2 py-1 rounded-lg text-xs font-black transition";
+    });
+
+    // 音效開關按鈕
+    soundBtn.addEventListener('click', () => {
+      sound.enabled = !sound.enabled;
+      if (sound.enabled) {
+        soundIconOn.classList.remove('hidden');
+        soundIconOff.classList.add('hidden');
+        showToast("音效已開啟 🔊", "🎵");
+      } else {
+        soundIconOn.classList.add('hidden');
+        soundIconOff.classList.remove('hidden');
+        showToast("音效已靜音 🔇", "🔇");
+      }
+    });
+
+    // 說明彈窗開關
+    helpBtn.addEventListener('click', () => helpModal.classList.remove('hidden'));
+    closeHelpBtn.addEventListener('click', () => helpModal.classList.add('hidden'));
+    gotItBtn.addEventListener('click', () => helpModal.classList.add('hidden'));
+
+    // 再玩一次
+    restartBtn.addEventListener('click', resetGame);
+
+    window.addEventListener('load', () => {
+      startCountdown();
+      generateQuestion();
+    });
+  </script>
+</body>
+</html>

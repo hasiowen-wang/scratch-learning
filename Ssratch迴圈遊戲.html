@@ -1,0 +1,1117 @@
+<!DOCTYPE html>
+<html lang="zh-TW">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Scratch 迴圈大冒險 - 認識三種核心迴圈</title>
+  <script src="https://cdn.tailwindcss.com"></script>
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=Fredoka:wght@400;600;700&family=Noto+Sans+TC:wght@400;600;700;900&display=swap" rel="stylesheet">
+  
+  <style>
+    body {
+      font-family: 'Noto Sans TC', 'Fredoka', sans-serif;
+      user-select: none;
+    }
+    
+    /* Scratch Block Colors & Shapes */
+    .block-event {
+      background-color: #FFBF00;
+      border: 2px solid #D9A300;
+      color: #573B00;
+    }
+    .block-control {
+      background-color: #FFAB19;
+      border: 2px solid #CF8B17;
+      color: #FFFFFF;
+    }
+    .block-motion {
+      background-color: #4C97FF;
+      border: 2px solid #3373CC;
+      color: #FFFFFF;
+    }
+    .block-sensing {
+      background-color: #5CB1D6;
+      border: 2px solid #3894BA;
+      color: #FFFFFF;
+    }
+
+    /* Scratch-like C-block (Loop Block Shape) */
+    .scratch-c-block {
+      display: flex;
+      flex-direction: column;
+      border-radius: 8px;
+      overflow: hidden;
+      box-shadow: 0 4px 6px -1px rgba(0, 0, 0, 0.1);
+      transition: all 0.2s ease;
+    }
+    
+    .c-block-header {
+      background-color: #FFAB19;
+      padding: 8px 12px;
+      font-weight: 700;
+      display: flex;
+      align-items: center;
+      gap: 6px;
+      color: white;
+    }
+
+    .c-block-body {
+      background-color: rgba(255, 171, 25, 0.12);
+      border-left: 14px solid #FFAB19;
+      min-height: 52px;
+      padding: 6px 8px;
+      display: flex;
+      flex-direction: column;
+      gap: 6px;
+      position: relative;
+    }
+
+    .c-block-footer {
+      background-color: #FFAB19;
+      height: 12px;
+      border-bottom-left-radius: 6px;
+      border-bottom-right-radius: 6px;
+    }
+
+    /* Running Highlight Pulse */
+    .block-active {
+      box-shadow: 0 0 0 4px #FFE838, 0 0 15px rgba(255, 232, 56, 0.8) !important;
+      transform: scale(1.02);
+      transition: transform 0.1s ease;
+    }
+
+    /* Custom Scrollbars */
+    ::-webkit-scrollbar {
+      width: 6px;
+      height: 6px;
+    }
+    ::-webkit-scrollbar-track {
+      background: #F1F5F9;
+    }
+    ::-webkit-scrollbar-thumb {
+      background: #CBD5E1;
+      border-radius: 3px;
+    }
+    ::-webkit-scrollbar-thumb:hover {
+      background: #94A3B8;
+    }
+
+    /* Grid Tile for Stage */
+    .stage-tile {
+      transition: background-color 0.2s;
+    }
+  </style>
+</head>
+<body class="bg-slate-100 text-slate-800 min-h-screen flex flex-col">
+
+  <!-- Top Navigation Header -->
+  <header class="bg-white border-b border-slate-200 sticky top-0 z-30 shadow-sm">
+    <div class="max-w-7xl mx-auto px-4 py-3 flex flex-wrap items-center justify-between gap-3">
+      <div class="flex items-center gap-3">
+        <!-- Scratch Cat Logo SVG -->
+        <div class="w-10 h-10 bg-amber-500 rounded-xl flex items-center justify-center shadow-md shadow-amber-200">
+          <svg class="w-7 h-7 text-white" viewBox="0 0 24 24" fill="currentColor">
+            <path d="M12 2C6.48 2 2 6.48 2 12c0 3.55 1.86 6.66 4.67 8.42L6 22l3.41-1.14C10.27 21.57 11.12 22 12 22c5.52 0 10-4.48 10-10S17.52 2 12 2zm-3 8c.83 0 1.5.67 1.5 1.5S9.83 13 9 13s-1.5-.67-1.5-1.5S8.17 10 9 10zm6 0c.83 0 1.5.67 1.5 1.5S15.83 13 15 13s-1.5-.67-1.5-1.5.67-1.5 1.5-1.5zm-3 7c-2.03 0-3.8-1.11-4.75-2.75.19-.05.4-.08.62-.08 1.4 0 2.58.74 3.23 1.83.47-.28 1.02-.45 1.62-.45.39 0 .76.08 1.1.22.37-.47.88-.83 1.48-1.01.21.36.35.77.38 1.22C14.73 16.48 13.48 17 12 17z"/>
+          </svg>
+        </div>
+        <div>
+          <h1 class="text-xl font-black tracking-tight text-slate-800 flex items-center gap-2">
+            Scratch 迴圈大冒險
+            <span class="text-xs bg-amber-100 text-amber-700 px-2.5 py-0.5 rounded-full font-bold">Loop Mastery</span>
+          </h1>
+          <p class="text-xs text-slate-500 font-medium">掌控三種迴圈魔法：重複幾次、重複直到、重複無限次</p>
+        </div>
+      </div>
+
+      <!-- Level Selection Tabs -->
+      <div class="flex items-center gap-1.5 bg-slate-100 p-1.5 rounded-2xl border border-slate-200 overflow-x-auto max-w-full">
+        <button id="tab-lvl1" onclick="switchLevel(1)" class="lvl-btn px-3 py-1.5 rounded-xl font-bold text-xs transition-all bg-white text-blue-600 shadow-sm">
+          關卡 1: 重複 N 次
+        </button>
+        <button id="tab-lvl2" onclick="switchLevel(2)" class="lvl-btn px-3 py-1.5 rounded-xl font-bold text-xs transition-all text-slate-600 hover:text-slate-900">
+          關卡 2: 重複直到...
+        </button>
+        <button id="tab-lvl3" onclick="switchLevel(3)" class="lvl-btn px-3 py-1.5 rounded-xl font-bold text-xs transition-all text-slate-600 hover:text-slate-900">
+          關卡 3: 無限次巡邏
+        </button>
+        <button id="tab-sandbox" onclick="switchLevel('sandbox')" class="lvl-btn px-3 py-1.5 rounded-xl font-bold text-xs transition-all text-slate-600 hover:text-slate-900">
+          🧪 自由實驗室
+        </button>
+      </div>
+
+      <!-- Audio & Sound Toggle -->
+      <div class="flex items-center gap-2">
+        <button id="soundToggle" onclick="toggleAudio()" class="p-2 rounded-xl border border-slate-200 bg-white hover:bg-slate-50 text-slate-600 transition text-sm flex items-center gap-1 font-bold">
+          <span id="soundIcon">🔊</span>
+          <span class="hidden sm:inline text-xs">音效開</span>
+        </button>
+      </div>
+    </div>
+  </header>
+
+  <!-- Main Grid Layout -->
+  <main class="max-w-7xl mx-auto w-full p-3 sm:p-4 flex-1 grid grid-cols-1 lg:grid-cols-12 gap-4">
+    
+    <!-- Left / Center Column: Coding Workspace (7 Cols) -->
+    <section class="lg:col-span-7 flex flex-col gap-4">
+      
+      <!-- Mission Banner Card -->
+      <div class="bg-gradient-to-r from-blue-500 to-indigo-600 rounded-2xl p-4 text-white shadow-md relative overflow-hidden">
+        <div class="relative z-10">
+          <div class="flex items-center justify-between">
+            <span id="missionBadge" class="bg-white/20 text-white font-bold text-xs px-2.5 py-1 rounded-lg backdrop-blur-sm">
+              🎯 學習目標：重複 N 次
+            </span>
+            <span id="iterationBadge" class="text-xs bg-amber-400 text-amber-950 font-black px-2.5 py-0.5 rounded-full shadow-sm hidden">
+              目前迴圈圈數：0
+            </span>
+          </div>
+          <h2 id="missionTitle" class="text-lg sm:text-xl font-extrabold mt-1">
+            小貓要吃掉前方的 4 條小魚 🐟！
+          </h2>
+          <p id="missionDesc" class="text-xs sm:text-sm text-blue-100 mt-1 leading-relaxed">
+            如果不用迴圈，你要放 4 個「前進」積木；用「重複 4 次」，只要 1 個積木就能完成！
+          </p>
+        </div>
+        <!-- Decorative background circle -->
+        <div class="absolute -right-8 -bottom-10 w-36 h-36 rounded-full bg-white/10 blur-xl pointer-events-none"></div>
+      </div>
+
+      <!-- Scratch Block Building Environment -->
+      <div class="bg-white rounded-2xl border border-slate-200 shadow-sm flex flex-col flex-1 min-h-[500px]">
+        
+        <!-- Workspace Control Bar -->
+        <div class="p-3 bg-slate-50 border-b border-slate-200 rounded-t-2xl flex flex-wrap items-center justify-between gap-2">
+          <!-- Scratch Execution Buttons: Green Flag & Stop -->
+          <div class="flex items-center gap-2">
+            <button id="runBtn" onclick="runScript()" class="bg-emerald-500 hover:bg-emerald-600 active:scale-95 text-white font-bold px-4 py-2 rounded-xl flex items-center gap-2 shadow-sm transition">
+              <svg class="w-5 h-5 text-white fill-current" viewBox="0 0 24 24">
+                <polygon points="5 3 19 12 5 21 5 3"/>
+              </svg>
+              <span>點擊綠旗執行</span>
+            </button>
+
+            <button id="stopBtn" onclick="stopScript()" class="bg-rose-500 hover:bg-rose-600 active:scale-95 text-white font-bold px-3.5 py-2 rounded-xl flex items-center gap-2 shadow-sm transition">
+              <svg class="w-5 h-5 text-white fill-current" viewBox="0 0 24 24">
+                <rect x="4" y="4" width="16" height="16" rx="2"/>
+              </svg>
+              <span>停止</span>
+            </button>
+
+            <button onclick="resetStage()" class="px-3 py-2 bg-slate-200 hover:bg-slate-300 text-slate-700 font-bold rounded-xl text-xs transition">
+              重設位置 🔄
+            </button>
+          </div>
+
+          <!-- Speed Slider Control -->
+          <div class="flex items-center gap-2 text-xs font-bold text-slate-600">
+            <span>🐢 速度:</span>
+            <input type="range" id="execSpeed" min="150" max="800" value="400" step="50" class="w-20 sm:w-28 accent-amber-500 cursor-pointer">
+            <span>🐇</span>
+          </div>
+        </div>
+
+        <!-- Code Assembly Area & Palettes -->
+        <div class="grid grid-cols-1 md:grid-cols-12 flex-1 p-3 gap-3">
+          
+          <!-- Block Toolbox (Left Side of Workspace) -->
+          <div class="md:col-span-4 bg-slate-50/80 rounded-xl p-3 border border-slate-200 flex flex-col gap-2">
+            <h3 class="text-xs font-black text-slate-500 uppercase tracking-wider mb-1 flex items-center gap-1">
+              <span>積木庫 (點擊加入)</span>
+            </h3>
+
+            <!-- 1. Loop C-Blocks Category -->
+            <div class="space-y-1.5">
+              <div class="text-[11px] font-bold text-amber-700">控制 (迴圈)</div>
+              
+              <button onclick="addBlock('repeat_n')" class="w-full text-left bg-amber-500 hover:bg-amber-600 text-white font-bold text-xs p-2 rounded-lg shadow-sm border border-amber-600 flex items-center justify-between group transition">
+                <span>重複 (N) 次</span>
+                <span class="text-amber-200 text-sm group-hover:translate-x-0.5 transition">+</span>
+              </button>
+
+              <button onclick="addBlock('repeat_until')" class="w-full text-left bg-amber-500 hover:bg-amber-600 text-white font-bold text-xs p-2 rounded-lg shadow-sm border border-amber-600 flex items-center justify-between group transition">
+                <span>重複 直到 &lt;條件&gt;</span>
+                <span class="text-amber-200 text-sm group-hover:translate-x-0.5 transition">+</span>
+              </button>
+
+              <button onclick="addBlock('forever')" class="w-full text-left bg-amber-500 hover:bg-amber-600 text-white font-bold text-xs p-2 rounded-lg shadow-sm border border-amber-600 flex items-center justify-between group transition">
+                <span>重複 無限次</span>
+                <span class="text-amber-200 text-sm group-hover:translate-x-0.5 transition">+</span>
+              </button>
+            </div>
+
+            <!-- 2. Action Blocks Category -->
+            <div class="space-y-1.5 mt-2">
+              <div class="text-[11px] font-bold text-blue-700">動作 (內部指令)</div>
+              
+              <button onclick="addBlock('move')" class="w-full text-left bg-blue-500 hover:bg-blue-600 text-white font-bold text-xs p-2 rounded-lg shadow-sm border border-blue-600 flex items-center justify-between group transition">
+                <span>🐾 移動 1 格</span>
+                <span class="text-blue-200 text-sm group-hover:translate-x-0.5 transition">+</span>
+              </button>
+
+              <button onclick="addBlock('turn')" class="w-full text-left bg-blue-500 hover:bg-blue-600 text-white font-bold text-xs p-2 rounded-lg shadow-sm border border-blue-600 flex items-center justify-between group transition">
+                <span>↪️ 向後轉 180 度</span>
+                <span class="text-blue-200 text-sm group-hover:translate-x-0.5 transition">+</span>
+              </button>
+
+              <button onclick="addBlock('bounce')" class="w-full text-left bg-blue-500 hover:bg-blue-600 text-white font-bold text-xs p-2 rounded-lg shadow-sm border border-blue-600 flex items-center justify-between group transition">
+                <span>🛡️ 碰到邊緣就反彈</span>
+                <span class="text-blue-200 text-sm group-hover:translate-x-0.5 transition">+</span>
+              </button>
+            </div>
+
+            <div class="mt-auto pt-3 border-t border-slate-200 flex flex-col gap-1.5">
+              <button onclick="clearWorkspace()" class="w-full py-1.5 bg-rose-50 hover:bg-rose-100 text-rose-600 border border-rose-200 rounded-lg text-xs font-bold transition">
+                🗑️ 清空所有積木
+              </button>
+              <button onclick="loadLevelTemplate()" class="w-full py-1.5 bg-slate-200 hover:bg-slate-300 text-slate-700 rounded-lg text-xs font-bold transition">
+                💡 載入本關提示積木
+              </button>
+            </div>
+          </div>
+
+          <!-- Assembled Script Editor (Right Side) -->
+          <div class="md:col-span-8 bg-slate-100/70 border border-dashed border-slate-300 rounded-xl p-3 flex flex-col overflow-y-auto max-h-[520px]">
+            <div class="flex items-center justify-between mb-2">
+              <span class="text-xs font-bold text-slate-500">程式編輯工作區</span>
+              <span class="text-[11px] text-slate-400">當綠旗點擊時自動由上而下執行</span>
+            </div>
+
+            <!-- Scratch Event Hat Block -->
+            <div id="hatBlock" class="block-event rounded-t-2xl rounded-b-lg px-4 py-2 font-black text-xs flex items-center gap-2 shadow-sm w-fit border border-amber-500 mb-2">
+              <span class="text-base">🚩</span>
+              <span>當 被點擊</span>
+            </div>
+
+            <!-- Container for Assembled Blocks -->
+            <div id="blocksContainer" class="flex flex-col gap-2 min-h-[220px]">
+              <!-- Dynamically populated blocks -->
+            </div>
+
+            <!-- Empty drop state placeholder -->
+            <div id="emptyTip" class="hidden text-center py-10 text-slate-400 text-xs">
+              點擊左側積木庫，加入迴圈與動作積木！
+            </div>
+          </div>
+
+        </div>
+      </div>
+
+    </section>
+
+    <!-- Right Column: Scratch Stage Canvas & Concept Explainer (5 Cols) -->
+    <section class="lg:col-span-5 flex flex-col gap-4">
+      
+      <!-- Stage Canvas Container -->
+      <div class="bg-white rounded-2xl border border-slate-200 shadow-sm p-3 flex flex-col">
+        <div class="flex items-center justify-between mb-2 px-1">
+          <div class="flex items-center gap-1.5">
+            <span class="w-2.5 h-2.5 rounded-full bg-emerald-500 animate-pulse"></span>
+            <span class="text-xs font-black text-slate-700 tracking-wide">Scratch 舞台 (Stage)</span>
+          </div>
+          <div class="text-[11px] font-bold text-slate-500 bg-slate-100 px-2 py-0.5 rounded-md">
+            小貓位置: <span id="catPosLabel" class="text-blue-600 font-mono">X: 0, Y: 0</span>
+          </div>
+        </div>
+
+        <!-- 2D Interactive Grid Stage -->
+        <div class="relative bg-slate-900 rounded-xl overflow-hidden shadow-inner border border-slate-800 aspect-[4/3] flex flex-col justify-between p-3" id="stageContainer">
+          
+          <!-- Background Grid Texture -->
+          <div class="absolute inset-0 opacity-15 bg-[radial-gradient(#60A5FA_1px,transparent_1px)] [background-size:20px_20px]"></div>
+
+          <!-- Dynamic Status HUD inside stage -->
+          <div class="relative z-10 flex justify-between items-start">
+            <div class="bg-black/60 backdrop-blur-md px-3 py-1.5 rounded-xl text-white text-xs border border-white/10 flex items-center gap-2">
+              <span id="targetStatusText">🐟 魚苗剩餘: 0</span>
+            </div>
+            <div id="stageNotice" class="hidden bg-amber-400 text-amber-950 font-black px-3 py-1 rounded-xl text-xs shadow-lg animate-bounce">
+              正在執行迴圈...
+            </div>
+          </div>
+
+          <!-- Stage Grid Matrix (8 cols x 5 rows) -->
+          <div id="stageGrid" class="relative z-0 grid grid-cols-8 grid-rows-5 gap-1.5 w-full h-full my-auto">
+            <!-- Dynamically rendered cells -->
+          </div>
+
+          <!-- Stage Speech Bubble for Scratch Cat -->
+          <div id="catBubble" class="hidden absolute z-30 bg-white text-slate-900 font-black text-xs px-3 py-1.5 rounded-xl shadow-2xl border-2 border-slate-700 pointer-events-none transition-all duration-300">
+            喵！🐟
+          </div>
+
+          <!-- Stage Footer Info -->
+          <div class="relative z-10 flex justify-between items-center text-[11px] text-slate-400">
+            <span>邊界: 左(0) ~ 右(7)</span>
+            <span id="loopTracker" class="font-mono text-amber-300">已執行步數: 0</span>
+          </div>
+        </div>
+
+        <!-- Result / Success Banner (Reveals when solved) -->
+        <div id="winModal" class="hidden mt-3 bg-emerald-50 border border-emerald-300 p-3.5 rounded-xl flex items-center justify-between">
+          <div class="flex items-center gap-3">
+            <span class="text-3xl">🎉</span>
+            <div>
+              <div class="text-sm font-black text-emerald-800">挑戰成功！迴圈任務達成！</div>
+              <div id="winMessage" class="text-xs text-emerald-600 font-medium">太棒了，你正確掌握了迴圈精髓！</div>
+            </div>
+          </div>
+          <button onclick="goToNextLevel()" class="bg-emerald-600 hover:bg-emerald-700 text-white font-bold text-xs px-3 py-2 rounded-xl transition shadow">
+            下一關 ⏩
+          </button>
+        </div>
+
+      </div>
+
+      <!-- Educational Theory Card: The 3 Types of Loops in Scratch -->
+      <div class="bg-white rounded-2xl border border-slate-200 shadow-sm p-4 flex flex-col gap-3">
+        <h3 class="text-sm font-extrabold text-slate-800 flex items-center gap-2">
+          <span class="text-amber-500">📚</span> 
+          Scratch 3 大迴圈觀念解析
+        </h3>
+
+        <div class="space-y-2 text-xs">
+          <!-- Loop 1 -->
+          <div id="card-desc-repeat_n" class="p-2.5 rounded-xl bg-amber-50 border border-amber-200 transition">
+            <div class="flex items-center justify-between font-black text-amber-800 mb-1">
+              <span>1. 重複 (N) 次 (Repeat Count)</span>
+              <span class="text-[10px] bg-amber-200 text-amber-900 px-1.5 py-0.5 rounded">已知次數</span>
+            </div>
+            <p class="text-slate-600 leading-relaxed">
+              當你<strong>已經知道需要做幾次</strong>（例如：走 4 步、畫正方形 4 邊）時使用。次數一到，程式就會自動離開迴圈向下走。
+            </p>
+          </div>
+
+          <!-- Loop 2 -->
+          <div id="card-desc-repeat_until" class="p-2.5 rounded-xl bg-slate-50 border border-slate-200 transition">
+            <div class="flex items-center justify-between font-black text-slate-700 mb-1">
+              <span>2. 重複 直到 &lt;條件&gt; (Repeat Until)</span>
+              <span class="text-[10px] bg-blue-100 text-blue-800 px-1.5 py-0.5 rounded">條件終止</span>
+            </div>
+            <p class="text-slate-600 leading-relaxed">
+              不知道具體要幾次，但知道<strong>「什麼情況下該停」</strong>（例如：直到碰到旗子、直到碰到牆壁）。每次執行前都會檢查條件！
+            </p>
+          </div>
+
+          <!-- Loop 3 -->
+          <div id="card-desc-forever" class="p-2.5 rounded-xl bg-slate-50 border border-slate-200 transition">
+            <div class="flex items-center justify-between font-black text-slate-700 mb-1">
+              <span>3. 重複 無限次 (Forever)</span>
+              <span class="text-[10px] bg-rose-100 text-rose-800 px-1.5 py-0.5 rounded">持續監聽</span>
+            </div>
+            <p class="text-slate-600 leading-relaxed">
+              除非按下<strong>「紅色停止鍵」</strong>或程式被終止，否則永遠不會停！最常用在遊戲角色常態巡邏、背景音樂循環播放、鍵盤監聽。
+            </p>
+          </div>
+        </div>
+      </div>
+
+    </section>
+
+  </main>
+
+  <script>
+    /* =========================================================
+     * Scratch Loop Adventure Engine & Game Logic
+     * ========================================================= */
+
+    // Sound Synthesizer using Web Audio API (No external assets required)
+    let audioCtx = null;
+    let soundEnabled = true;
+
+    function initAudio() {
+      if (!audioCtx) {
+        audioCtx = new (window.AudioContext || window.webkitAudioContext)();
+      }
+    }
+
+    function playTone(freq, type = 'sine', duration = 0.1, gainVal = 0.15) {
+      if (!soundEnabled) return;
+      try {
+        initAudio();
+        const osc = audioCtx.createOscillator();
+        const gain = audioCtx.createGain();
+        osc.type = type;
+        osc.frequency.setValueAtTime(freq, audioCtx.currentTime);
+        gain.gain.setValueAtTime(gainVal, audioCtx.currentTime);
+        gain.gain.exponentialRampToValueAtTime(0.0001, audioCtx.currentTime + duration);
+        osc.connect(gain);
+        gain.connect(audioCtx.destination);
+        osc.start();
+        osc.stop(audioCtx.currentTime + duration);
+      } catch (e) {
+        console.warn("Audio blocked or not initialized yet");
+      }
+    }
+
+    function playStepSound() { playTone(440, 'triangle', 0.08, 0.1); }
+    function playCollectSound() { playTone(880, 'sine', 0.15, 0.2); }
+    function playBounceSound() { playTone(240, 'sawtooth', 0.18, 0.15); }
+    function playSuccessFanfare() {
+      if (!soundEnabled) return;
+      [523.25, 659.25, 783.99, 1046.50].forEach((f, idx) => {
+        setTimeout(() => playTone(f, 'square', 0.25, 0.15), idx * 120);
+      });
+    }
+
+    function toggleAudio() {
+      soundEnabled = !soundEnabled;
+      document.getElementById('soundIcon').textContent = soundEnabled ? '🔊' : '🔇';
+      document.getElementById('soundToggle').querySelector('span:last-child').textContent = soundEnabled ? '音效開' : '靜音';
+    }
+
+    const COLS = 8;
+    const ROWS = 5;
+
+    // Cat State
+    let cat = {
+      x: 0,
+      y: 2,
+      direction: 1, // 1 = right, -1 = left
+      targetSteps: 0
+    };
+
+    // Stage Elements
+    let fishes = [];      // {x, y, collected}
+    let flag = null;       // {x, y}
+    let obstacles = [];   // [{x, y}]
+    let stepsCount = 0;
+    let loopCounter = 0;
+
+    // Execution State
+    let isRunning = false;
+    let stopRequested = false;
+
+    // Current Level Info
+    let currentLevel = 1;
+
+    const LEVELS = {
+      1: {
+        title: "關卡 1: 重複 4 次吃小魚 🐟",
+        badge: "🎯 學習目標：重複 N 次",
+        desc: "前方一共有 4 條小魚！請使用【重複 (N) 次】迴圈包住【移動 1 格】，一口氣將 4 隻魚吃光！",
+        catStart: { x: 1, y: 2, direction: 1 },
+        fishes: [ { x: 2, y: 2 }, { x: 3, y: 2 }, { x: 4, y: 2 }, { x: 5, y: 2 } ],
+        flag: null,
+        obstacles: [],
+        requiredType: 'repeat_n',
+        template: [
+          {
+            type: 'repeat_n',
+            count: 4,
+            children: [{ type: 'move' }]
+          }
+        ]
+      },
+      2: {
+        title: "關卡 2: 重複 直到 抵達終點旗標 🚩",
+        badge: "🎯 學習目標：重複直到條件滿足",
+        desc: "不知道還有多遠？沒關係！使用【重複 直到 <碰到旗子>】，只要小貓還沒碰到旗標，就會一直前進！",
+        catStart: { x: 0, y: 2, direction: 1 },
+        fishes: [ { x: 2, y: 2 }, { x: 4, y: 2 } ],
+        flag: { x: 6, y: 2 },
+        obstacles: [],
+        requiredType: 'repeat_until',
+        template: [
+          {
+            type: 'repeat_until',
+            condition: 'touching_flag',
+            children: [{ type: 'move' }]
+          }
+        ]
+      },
+      3: {
+        title: "關卡 3: 無限次巡邏 (Forever Patrol) 🛡️",
+        badge: "🎯 學習目標：重複無限次 + 碰壁反彈",
+        desc: "讓小貓永遠在走廊上來回巡邏！使用【重複 無限次】包裹【移動 1 格】和【碰到邊緣就反彈】。請讓小貓至少巡邏反彈 2 次後按停止鍵！",
+        catStart: { x: 2, y: 2, direction: 1 },
+        fishes: [ { x: 1, y: 2 }, { x: 6, y: 2 } ],
+        flag: null,
+        obstacles: [],
+        requiredType: 'forever',
+        template: [
+          {
+            type: 'forever',
+            children: [
+              { type: 'move' },
+              { type: 'bounce' }
+            ]
+          }
+        ]
+      },
+      'sandbox': {
+        title: "🧪 自由實驗室 (Sandbox Mode)",
+        badge: "自由組裝三種迴圈",
+        desc: "在這裡你可以自由組合「重複 N 次」、「重複直到」或「無限迴圈」，親自觀察小貓在不同迴圈邏輯下的行為差異！",
+        catStart: { x: 0, y: 2, direction: 1 },
+        fishes: [ { x: 2, y: 1 }, { x: 4, y: 2 }, { x: 6, y: 3 } ],
+        flag: { x: 7, y: 2 },
+        obstacles: [ { x: 3, y: 2 } ],
+        requiredType: null,
+        template: []
+      }
+    };
+
+    // Assembled Script Data Structure
+    let assembledBlocks = [];
+
+    // Helper: Generate unique block ID
+    function uid() {
+      return 'blk_' + Math.random().toString(36).substr(2, 9);
+    }
+
+    function addBlock(blockType) {
+      initAudio();
+      playTone(600, 'sine', 0.05, 0.1);
+
+      if (blockType === 'repeat_n') {
+        assembledBlocks.push({
+          id: uid(),
+          type: 'repeat_n',
+          count: 3,
+          children: []
+        });
+      } else if (blockType === 'repeat_until') {
+        assembledBlocks.push({
+          id: uid(),
+          type: 'repeat_until',
+          condition: 'touching_flag',
+          children: []
+        });
+      } else if (blockType === 'forever') {
+        assembledBlocks.push({
+          id: uid(),
+          type: 'forever',
+          children: []
+        });
+      } else if (blockType === 'move' || blockType === 'turn' || blockType === 'bounce') {
+        // If there's an open C-block, add into the last loop; otherwise add to top level
+        const lastBlock = assembledBlocks[assembledBlocks.length - 1];
+        if (lastBlock && (lastBlock.type === 'repeat_n' || lastBlock.type === 'repeat_until' || lastBlock.type === 'forever')) {
+          lastBlock.children.push({
+            id: uid(),
+            type: blockType
+          });
+        } else {
+          assembledBlocks.push({
+            id: uid(),
+            type: blockType
+          });
+        }
+      }
+
+      renderBlocks();
+    }
+
+    function removeBlock(blockId, parentId = null) {
+      if (parentId) {
+        const parent = assembledBlocks.find(b => b.id === parentId);
+        if (parent && parent.children) {
+          parent.children = parent.children.filter(c => c.id !== blockId);
+        }
+      } else {
+        assembledBlocks = assembledBlocks.filter(b => b.id !== blockId);
+      }
+      renderBlocks();
+    }
+
+    function clearWorkspace() {
+      assembledBlocks = [];
+      renderBlocks();
+    }
+
+    function loadLevelTemplate() {
+      const lvl = LEVELS[currentLevel];
+      if (!lvl || !lvl.template) return;
+      // Deep clone template and assign IDs
+      assembledBlocks = JSON.parse(JSON.stringify(lvl.template)).map(b => {
+        b.id = uid();
+        if (b.children) b.children.forEach(c => c.id = uid());
+        return b;
+      });
+      renderBlocks();
+    }
+
+    function renderBlocks() {
+      const container = document.getElementById('blocksContainer');
+      const emptyTip = document.getElementById('emptyTip');
+
+      if (assembledBlocks.length === 0) {
+        container.innerHTML = '';
+        emptyTip.classList.remove('hidden');
+        return;
+      }
+      emptyTip.classList.add('hidden');
+
+      let html = '';
+      assembledBlocks.forEach(b => {
+        html += renderSingleBlock(b);
+      });
+      container.innerHTML = html;
+    }
+
+    function renderSingleBlock(b, parentId = null) {
+      if (b.type === 'repeat_n') {
+        return `
+          <div id="${b.id}" class="scratch-c-block">
+            <div class="c-block-header">
+              <span class="text-sm">🔁</span>
+              <span>重複</span>
+              <input type="number" min="1" max="10" value="${b.count}" 
+                onchange="updateBlockParam('${b.id}', 'count', this.value)"
+                class="w-12 text-center text-slate-800 font-black rounded-md px-1 py-0.5 text-xs bg-white border border-amber-300 focus:outline-none">
+              <span>次</span>
+              <button onclick="removeBlock('${b.id}')" class="ml-auto text-amber-200 hover:text-white text-xs px-1">✕</button>
+            </div>
+            <div class="c-block-body">
+              ${b.children.length === 0 ? '<div class="text-[11px] text-amber-800/60 italic py-2">內部動作積木區（點左側動作加入）</div>' : ''}
+              ${b.children.map(child => renderChildAction(child, b.id)).join('')}
+            </div>
+            <div class="c-block-footer"></div>
+          </div>
+        `;
+      } else if (b.type === 'repeat_until') {
+        return `
+          <div id="${b.id}" class="scratch-c-block">
+            <div class="c-block-header">
+              <span class="text-sm">🛑</span>
+              <span>重複 直到</span>
+              <select onchange="updateBlockParam('${b.id}', 'condition', this.value)" class="text-slate-800 font-bold rounded-md px-1.5 py-0.5 text-xs bg-white border border-amber-300 focus:outline-none">
+                <option value="touching_flag" ${b.condition === 'touching_flag' ? 'selected' : ''}>碰到 🚩 終點旗</option>
+                <option value="no_more_fish" ${b.condition === 'no_more_fish' ? 'selected' : ''}>小魚 🐟 全部吃完</option>
+                <option value="touching_edge" ${b.condition === 'touching_edge' ? 'selected' : ''}>碰到 邊界</option>
+              </select>
+              <button onclick="removeBlock('${b.id}')" class="ml-auto text-amber-200 hover:text-white text-xs px-1">✕</button>
+            </div>
+            <div class="c-block-body">
+              ${b.children.length === 0 ? '<div class="text-[11px] text-amber-800/60 italic py-2">內部動作積木區（點左側動作加入）</div>' : ''}
+              ${b.children.map(child => renderChildAction(child, b.id)).join('')}
+            </div>
+            <div class="c-block-footer"></div>
+          </div>
+        `;
+      } else if (b.type === 'forever') {
+        return `
+          <div id="${b.id}" class="scratch-c-block">
+            <div class="c-block-header">
+              <span class="text-sm">♾️</span>
+              <span>重複 無限次</span>
+              <span class="text-[10px] bg-amber-600/40 px-1.5 py-0.5 rounded text-amber-100 font-normal">需按停止鍵結束</span>
+              <button onclick="removeBlock('${b.id}')" class="ml-auto text-amber-200 hover:text-white text-xs px-1">✕</button>
+            </div>
+            <div class="c-block-body">
+              ${b.children.length === 0 ? '<div class="text-[11px] text-amber-800/60 italic py-2">內部動作積木區（點左側動作加入）</div>' : ''}
+              ${b.children.map(child => renderChildAction(child, b.id)).join('')}
+            </div>
+            <div class="c-block-footer"></div>
+          </div>
+        `;
+      } else {
+        // Top level standalone action
+        return renderChildAction(b, null);
+      }
+    }
+
+    function renderChildAction(b, parentId) {
+      let icon = '🐾';
+      let title = '移動 1 格';
+      if (b.type === 'turn') {
+        icon = '↪️';
+        title = '向後轉 180 度';
+      } else if (b.type === 'bounce') {
+        icon = '🛡️';
+        title = '碰到邊緣就反彈';
+      }
+
+      return `
+        <div id="${b.id}" class="block-motion rounded-lg px-3 py-1.5 font-bold text-xs flex items-center justify-between shadow-sm transition">
+          <div class="flex items-center gap-2">
+            <span>${icon}</span>
+            <span>${title}</span>
+          </div>
+          <button onclick="removeBlock('${b.id}', ${parentId ? `'${parentId}'` : 'null'})" class="text-blue-200 hover:text-white text-xs px-1">✕</button>
+        </div>
+      `;
+    }
+
+    function updateBlockParam(blockId, field, value) {
+      const b = assembledBlocks.find(item => item.id === blockId);
+      if (b) {
+        if (field === 'count') b.count = Math.max(1, parseInt(value) || 1);
+        if (field === 'condition') b.condition = value;
+      }
+    }
+
+    function renderStage() {
+      const grid = document.getElementById('stageGrid');
+      grid.innerHTML = '';
+
+      for (let r = 0; r < ROWS; r++) {
+        for (let c = 0; c < COLS; c++) {
+          const cell = document.createElement('div');
+          cell.className = 'stage-tile bg-slate-800/80 rounded-lg flex items-center justify-center relative border border-slate-700/60 text-lg sm:text-xl';
+          
+          // Check for Flag
+          if (flag && flag.x === c && flag.y === r) {
+            cell.innerHTML += `<span class="animate-bounce" title="目標旗標">🚩</span>`;
+            cell.classList.add('bg-amber-900/30', 'border-amber-500/50');
+          }
+
+          // Check for Fishes
+          const fishIndex = fishes.findIndex(f => f.x === c && f.y === r && !f.collected);
+          if (fishIndex !== -1) {
+            cell.innerHTML += `<span class="animate-pulse" title="小魚">🐟</span>`;
+            cell.classList.add('bg-blue-900/20');
+          }
+
+          // Check for Obstacles
+          const obs = obstacles.find(o => o.x === c && o.y === r);
+          if (obs) {
+            cell.innerHTML += `<span title="障礙物">🪨</span>`;
+            cell.classList.add('bg-red-950/40', 'border-red-600/40');
+          }
+
+          // Check for Cat
+          if (cat.x === c && cat.y === r) {
+            const catSvg = `
+              <div class="absolute inset-0 flex items-center justify-center transition-transform duration-200 ${cat.direction === -1 ? '-scale-x-100' : ''}">
+                <div class="relative w-8 h-8 sm:w-10 sm:h-10">
+                  <svg viewBox="0 0 100 100" class="w-full h-full drop-shadow-md">
+                    <!-- Cat Ears -->
+                    <polygon points="20,40 30,10 50,30" fill="#FFAB19" stroke="#D98200" stroke-width="4"/>
+                    <polygon points="80,40 70,10 50,30" fill="#FFAB19" stroke="#D98200" stroke-width="4"/>
+                    <!-- Cat Head -->
+                    <circle cx="50" cy="50" r="35" fill="#FFAB19" stroke="#D98200" stroke-width="4"/>
+                    <!-- Cat Eyes -->
+                    <circle cx="38" cy="45" r="6" fill="#FFFFFF"/>
+                    <circle cx="38" cy="45" r="3" fill="#222222"/>
+                    <circle cx="62" cy="45" r="6" fill="#FFFFFF"/>
+                    <circle cx="62" cy="45" r="3" fill="#222222"/>
+                    <!-- Cat Nose & Mouth -->
+                    <polygon points="50,54 46,58 54,58" fill="#D94B4B"/>
+                    <path d="M44,62 Q50,66 50,62 Q50,66 56,62" fill="none" stroke="#683800" stroke-width="2.5" stroke-linecap="round"/>
+                    <!-- Whiskers -->
+                    <line x1="20" y1="50" x2="32" y2="52" stroke="#683800" stroke-width="2"/>
+                    <line x1="20" y1="58" x2="32" y2="56" stroke="#683800" stroke-width="2"/>
+                    <line x1="80" y1="50" x2="68" y2="52" stroke="#683800" stroke-width="2"/>
+                    <line x1="80" y1="58" x2="68" y2="56" stroke="#683800" stroke-width="2"/>
+                  </svg>
+                </div>
+              </div>
+            `;
+            cell.innerHTML += catSvg;
+            cell.classList.add('ring-2', 'ring-amber-400', 'bg-amber-500/20');
+          }
+
+          grid.appendChild(cell);
+        }
+      }
+
+      // Update Info HUDs
+      document.getElementById('catPosLabel').textContent = `X: ${cat.x}, Y: ${cat.y} (${cat.direction === 1 ? '面向右' : '面向左'})`;
+      const remainingFish = fishes.filter(f => !f.collected).length;
+      document.getElementById('targetStatusText').textContent = `🐟 魚苗剩餘: ${remainingFish} 隻`;
+      document.getElementById('loopTracker').textContent = `已執行步數: ${stepsCount}`;
+    }
+
+    function showCatSpeech(msg) {
+      const bubble = document.getElementById('catBubble');
+      bubble.textContent = msg;
+      bubble.classList.remove('hidden');
+      setTimeout(() => bubble.classList.add('hidden'), 1600);
+    }
+
+    const sleep = (ms) => new Promise(resolve => setTimeout(resolve, ms));
+
+    function getSpeed() {
+      // Convert slider value to inverted delay
+      const sliderVal = parseInt(document.getElementById('execSpeed').value);
+      return Math.max(100, 950 - sliderVal);
+    }
+
+    async function highlightBlock(blockId, activate = true) {
+      const el = document.getElementById(blockId);
+      if (el) {
+        if (activate) {
+          el.classList.add('block-active');
+        } else {
+          el.classList.remove('block-active');
+        }
+      }
+    }
+
+    async function runScript() {
+      if (isRunning) return;
+      initAudio();
+
+      if (assembledBlocks.length === 0) {
+        showCatSpeech('工作區還沒有任何積木哦！');
+        return;
+      }
+
+      isRunning = true;
+      stopRequested = false;
+      document.getElementById('runBtn').classList.add('opacity-50', 'pointer-events-none');
+      document.getElementById('stageNotice').classList.remove('hidden');
+      document.getElementById('iterationBadge').classList.remove('hidden');
+
+      try {
+        for (const block of assembledBlocks) {
+          if (stopRequested) break;
+          await executeBlock(block);
+        }
+      } catch (err) {
+        console.error('Execution interrupted', err);
+      } finally {
+        isRunning = false;
+        document.getElementById('runBtn').classList.remove('opacity-50', 'pointer-events-none');
+        document.getElementById('stageNotice').classList.add('hidden');
+        document.getElementById('iterationBadge').classList.add('hidden');
+        checkWinCondition();
+      }
+    }
+
+    function stopScript() {
+      stopRequested = true;
+      isRunning = false;
+      document.querySelectorAll('.block-active').forEach(el => el.classList.remove('block-active'));
+      document.getElementById('stageNotice').classList.add('hidden');
+      document.getElementById('iterationBadge').classList.add('hidden');
+      document.getElementById('runBtn').classList.remove('opacity-50', 'pointer-events-none');
+      showCatSpeech('程式已停止 🛑');
+      playBounceSound();
+    }
+
+    async function executeBlock(block) {
+      if (stopRequested) return;
+
+      if (block.type === 'repeat_n') {
+        // 1. REPEAT N TIMES LOOP
+        const count = block.count || 1;
+        await highlightBlock(block.id, true);
+        
+        for (let i = 1; i <= count; i++) {
+          if (stopRequested) break;
+          loopCounter = i;
+          document.getElementById('iterationBadge').textContent = `重複第 ${i} / ${count} 次`;
+          
+          // Execute all nested children actions
+          for (const child of block.children) {
+            if (stopRequested) break;
+            await executeChildAction(child);
+          }
+          await sleep(getSpeed() / 2);
+        }
+        await highlightBlock(block.id, false);
+
+      } else if (block.type === 'repeat_until') {
+        // 2. REPEAT UNTIL CONDITION LOOP
+        await highlightBlock(block.id, true);
+        let loopIter = 0;
+
+        while (!stopRequested) {
+          // Evaluate condition BEFORE or at iteration
+          const conditionMet = checkCondition(block.condition);
+          if (conditionMet) {
+            showCatSpeech('條件達成！停止迴圈 ✨');
+            break;
+          }
+
+          loopIter++;
+          document.getElementById('iterationBadge').textContent = `重複直到檢測中：第 ${loopIter} 次`;
+
+          for (const child of block.children) {
+            if (stopRequested) break;
+            await executeChildAction(child);
+            if (checkCondition(block.condition)) break;
+          }
+          await sleep(getSpeed() / 2);
+        }
+        await highlightBlock(block.id, false);
+
+      } else if (block.type === 'forever') {
+        // 3. FOREVER LOOP
+        await highlightBlock(block.id, true);
+        let loopIter = 0;
+
+        while (!stopRequested) {
+          loopIter++;
+          document.getElementById('iterationBadge').textContent = `無限迴圈第 ${loopIter} 圈 (按停止鈕中斷)`;
+
+          for (const child of block.children) {
+            if (stopRequested) break;
+            await executeChildAction(child);
+          }
+          await sleep(getSpeed() / 2);
+        }
+        await highlightBlock(block.id, false);
+
+      } else {
+        // Top-level single action
+        await executeChildAction(block);
+      }
+    }
+
+    async function executeChildAction(action) {
+      if (stopRequested) return;
+      await highlightBlock(action.id, true);
+
+      if (action.type === 'move') {
+        // Move in facing direction
+        const nextX = cat.x + cat.direction;
+        if (nextX >= 0 && nextX < COLS) {
+          cat.x = nextX;
+          stepsCount++;
+          playStepSound();
+          eatFishAtCurrentPos();
+        } else {
+          // Blocked by edge
+          playBounceSound();
+          showCatSpeech('撞到牆壁了！💥');
+        }
+        renderStage();
+        await sleep(getSpeed());
+
+      } else if (action.type === 'turn') {
+        // Turn 180 deg
+        cat.direction = cat.direction * -1;
+        playTone(320, 'sine', 0.1);
+        renderStage();
+        await sleep(getSpeed());
+
+      } else if (action.type === 'bounce') {
+        // If at edge, bounce and reverse
+        if (cat.x <= 0 && cat.direction === -1) {
+          cat.direction = 1;
+          playBounceSound();
+          showCatSpeech('碰壁反彈！🛡️');
+        } else if (cat.x >= COLS - 1 && cat.direction === 1) {
+          cat.direction = -1;
+          playBounceSound();
+          showCatSpeech('碰壁反彈！🛡️');
+        }
+        renderStage();
+        await sleep(getSpeed() / 2);
+      }
+
+      await highlightBlock(action.id, false);
+    }
+
+    function checkCondition(cond) {
+      if (cond === 'touching_flag') {
+        return flag && cat.x === flag.x && cat.y === flag.y;
+      } else if (cond === 'no_more_fish') {
+        return fishes.every(f => f.collected);
+      } else if (cond === 'touching_edge') {
+        return cat.x <= 0 || cat.x >= COLS - 1;
+      }
+      return false;
+    }
+
+    function eatFishAtCurrentPos() {
+      fishes.forEach(f => {
+        if (!f.collected && f.x === cat.x && f.y === cat.y) {
+          f.collected = true;
+          playCollectSound();
+          showCatSpeech('好吃！+1 🐟');
+        }
+      });
+    }
+
+    function checkWinCondition() {
+      const lvl = LEVELS[currentLevel];
+      const winModal = document.getElementById('winModal');
+      const winMessage = document.getElementById('winMessage');
+
+      let won = false;
+      let msg = '';
+
+      if (currentLevel === 1) {
+        const remaining = fishes.filter(f => !f.collected).length;
+        if (remaining === 0) {
+          won = true;
+          msg = '小貓成功透過【重複 4 次】吃完所有小魚！代碼精簡又高效！';
+        }
+      } else if (currentLevel === 2) {
+        if (flag && cat.x === flag.x && cat.y === flag.y) {
+          won = true;
+          msg = '完美！小貓在未精確計算步數的情況下，使用【重複 直到 <碰到旗子>】精準抵達！';
+        }
+      } else if (currentLevel === 3) {
+        if (stepsCount >= 8) {
+          won = true;
+          msg = '巡邏大成功！你體會到【重複 無限次】適合用在長效監測，並學會手動停止它！';
+        }
+      }
+
+      if (won) {
+        playSuccessFanfare();
+        winMessage.textContent = msg;
+        winModal.classList.remove('hidden');
+      }
+    }
+
+    function resetStage() {
+      const lvl = LEVELS[currentLevel];
+      cat = { ...lvl.catStart };
+      fishes = lvl.fishes.map(f => ({ ...f, collected: false }));
+      flag = lvl.flag ? { ...lvl.flag } : null;
+      obstacles = lvl.obstacles ? [...lvl.obstacles] : [];
+      stepsCount = 0;
+      loopCounter = 0;
+      document.getElementById('winModal').classList.add('hidden');
+      renderStage();
+    }
+
+    function switchLevel(lvlKey) {
+      currentLevel = lvlKey;
+
+      // Update active nav button
+      document.querySelectorAll('.lvl-btn').forEach(btn => {
+        btn.classList.remove('bg-white', 'text-blue-600', 'shadow-sm');
+        btn.classList.add('text-slate-600');
+      });
+      const activeBtn = document.getElementById(`tab-lvl${lvlKey}`) || document.getElementById('tab-sandbox');
+      if (activeBtn) {
+        activeBtn.classList.add('bg-white', 'text-blue-600', 'shadow-sm');
+        activeBtn.classList.remove('text-slate-600');
+      }
+
+      // Update Mission Info
+      const lvl = LEVELS[lvlKey];
+      document.getElementById('missionTitle').textContent = lvl.title;
+      document.getElementById('missionBadge').textContent = lvl.badge;
+      document.getElementById('missionDesc').textContent = lvl.desc;
+
+      // Highlight corresponding theory card
+      ['repeat_n', 'repeat_until', 'forever'].forEach(type => {
+        const card = document.getElementById(`card-desc-${type}`);
+        if (card) {
+          if (lvl.requiredType === type) {
+            card.classList.add('ring-2', 'ring-amber-400', 'bg-amber-50');
+          } else {
+            card.classList.remove('ring-2', 'ring-amber-400', 'bg-amber-50');
+          }
+        }
+      });
+
+      // Load Template
+      loadLevelTemplate();
+      resetStage();
+    }
+
+    function goToNextLevel() {
+      if (currentLevel === 1) switchLevel(2);
+      else if (currentLevel === 2) switchLevel(3);
+      else if (currentLevel === 3) switchLevel('sandbox');
+    }
+
+    // Initialize application on window load
+    window.addEventListener('DOMContentLoaded', () => {
+      switchLevel(1);
+    });
+  </script>
+</body>
+</html>
